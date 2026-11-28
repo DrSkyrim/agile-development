@@ -128,6 +128,7 @@ namespace UrbanGenesis.Game
             sim.Treasury.Changed += () => statsUpdatedAt = -100f;
             clock = tickClock;
             tools = toolController;
+            tools.ResultShown += AddToLog;
             rig = cameraRig;
 
             EnsureEventSystem();
@@ -226,6 +227,7 @@ namespace UrbanGenesis.Game
             {
                 bool show = helpPanel.resolvedStyle.display == DisplayStyle.None;
                 helpPanel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+                if (show && logPanel != null) { logPanel.style.display = DisplayStyle.None; }
             }
         }
 
@@ -417,7 +419,7 @@ namespace UrbanGenesis.Game
         private void BuildHelp()
         {
             helpPanel = Panel("Controls help", false);
-            Place(helpPanel, null, 84, 300, null);
+            Place(helpPanel, null, 84, 336, null);
             helpPanel.style.width = 340;
             helpPanel.style.alignItems = Align.FlexStart;
             helpPanel.style.paddingLeft = 16;
@@ -489,6 +491,8 @@ namespace UrbanGenesis.Game
             BuildInspect();
             BuildSummary();
             BuildMinimap();
+            BuildLog();
+            BuildTooltip();
 
             built = true;
             Refresh();
@@ -585,9 +589,10 @@ namespace UrbanGenesis.Game
             return tex;
         }
 
-        private VisualElement IconButton(string iconName, bool small, Action onClick)
+        private VisualElement IconButton(string iconName, bool small, Action onClick, string tip = null)
         {
             var button = new VisualElement();
+            Tip(button, tip);
             button.AddToClassList("ug-btn");
             if (small)
             {
@@ -612,9 +617,10 @@ namespace UrbanGenesis.Game
             return divider;
         }
 
-        private VisualElement Chip(string text, Action onClick, string dotClass)
+        private VisualElement Chip(string text, Action onClick, string dotClass, string tip = null)
         {
             var chip = new VisualElement();
+            Tip(chip, tip);
             chip.AddToClassList("ug-chip");
             chip.style.flexDirection = FlexDirection.Row;
             if (!string.IsNullOrEmpty(dotClass))
@@ -636,11 +642,190 @@ namespace UrbanGenesis.Game
             element.EnableInClassList(onClass, on);
         }
 
-        /// <summary>Shows a message in the advisory panel for a few seconds.</summary>
+        /// <summary>Shows a message in the advisory panel for a few seconds, then keeps it in the notification log.</summary>
         public void Notify(string text, float seconds = 3f)
         {
             message = text;
             messageUntil = Time.unscaledTime + seconds;
+            AddToLog(text);
+        }
+
+        // ------------------------------------------------------------ tooltips
+
+        private const float TooltipDelaySeconds = 0.35f;
+        private VisualElement tooltip;
+        private Label tooltipLabel;
+        private VisualElement tipTarget;
+        private string tipText;
+        private float tipEnteredAt;
+
+        /// <summary>Makes a short explanation appear next to the element while the mouse rests on it.</summary>
+        private void Tip(VisualElement element, string text)
+        {
+            if (string.IsNullOrEmpty(text)) { return; }
+            element.RegisterCallback<PointerEnterEvent>(e => { tipTarget = element; tipText = text; tipEnteredAt = Time.unscaledTime; });
+            element.RegisterCallback<PointerLeaveEvent>(e => { if (tipTarget == element) { tipTarget = null; } });
+        }
+
+        private void BuildTooltip()
+        {
+            tooltip = new VisualElement { name = "Tooltip" };
+            tooltip.AddToClassList("ug-hint");
+            tooltip.AddToClassList("ug-tooltip");
+            tooltip.pickingMode = PickingMode.Ignore;
+            tooltip.style.display = DisplayStyle.None;
+            tooltipLabel = Text("", "ug-text--soft", Weight.Regular);
+            tooltipLabel.style.whiteSpace = WhiteSpace.Normal;
+            tooltip.Add(tooltipLabel);
+            root.Add(tooltip);
+        }
+
+        private void RefreshTooltip()
+        {
+            bool show = tipTarget != null && tipTarget.panel != null && Time.unscaledTime - tipEnteredAt >= TooltipDelaySeconds
+                && resolvedVisible(tipTarget);
+            if (!show)
+            {
+                SetDisplay(tooltip, false);
+                return;
+            }
+
+            SetText(tooltipLabel, tipText);
+            SetDisplay(tooltip, true);
+
+            // The size is only known once the tooltip has been laid out; stay invisible until then.
+            float w = tooltip.resolvedStyle.width;
+            float h = tooltip.resolvedStyle.height;
+            if (float.IsNaN(w) || w < 1f)
+            {
+                tooltip.style.opacity = 0f;
+                return;
+            }
+
+            Rect target = tipTarget.worldBound;
+            Rect screen = root.worldBound;
+            float x = Mathf.Clamp(target.center.x - w * 0.5f, 8f, Mathf.Max(8f, screen.width - w - 8f));
+            bool below = target.center.y < screen.height * 0.5f;
+            float y = below ? target.yMax + 8f : target.yMin - h - 8f;
+            tooltip.style.left = x;
+            tooltip.style.top = Mathf.Clamp(y, 8f, Mathf.Max(8f, screen.height - h - 8f));
+            tooltip.style.opacity = 1f;
+        }
+
+        private static bool resolvedVisible(VisualElement element)
+        {
+            return element.resolvedStyle.display != DisplayStyle.None;
+        }
+
+        // ------------------------------------------------------------ notification log
+
+        private sealed class LogEntry
+        {
+            public string Text;
+            public int Day;
+            public int Count = 1;
+        }
+
+        private const int LogCapacity = 60;
+        private const int LogShown = 12;
+        private readonly List<LogEntry> log = new List<LogEntry>();
+        private VisualElement logPanel;
+        private VisualElement logList;
+        private VisualElement bellBadge;
+        private Label bellBadgeLabel;
+        private int unreadNotices;
+
+        private bool LogOpen { get { return logPanel != null && logPanel.resolvedStyle.display != DisplayStyle.None; } }
+
+        /// <summary>Remembers a message (for the notification log) so it can be read again after its banner is gone.</summary>
+        private void AddToLog(string text)
+        {
+            if (string.IsNullOrEmpty(text)) { return; }
+            LogEntry last = log.Count > 0 ? log[log.Count - 1] : null;
+            int day = sim != null ? sim.TickCount / GameTime.TicksPerDay + 1 : 1;
+            if (last != null && last.Text == text && last.Day == day)
+            {
+                last.Count++;
+            }
+            else
+            {
+                log.Add(new LogEntry { Text = text, Day = day });
+                if (log.Count > LogCapacity) { log.RemoveAt(0); }
+            }
+
+            if (LogOpen) { RebuildLog(); }
+            else { unreadNotices++; RefreshBell(); }
+        }
+
+        private void ToggleLog()
+        {
+            if (logPanel == null) { return; }
+            bool show = !LogOpen;
+            if (show && helpPanel != null) { helpPanel.style.display = DisplayStyle.None; }
+            logPanel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
+            unreadNotices = 0;
+            RefreshBell();
+            if (show) { RebuildLog(); }
+        }
+
+        private void RefreshBell()
+        {
+            if (bellBadge == null) { return; }
+            SetDisplay(bellBadge, unreadNotices > 0);
+            SetText(bellBadgeLabel, unreadNotices > 9 ? "9+" : unreadNotices.ToString(CultureInfo.InvariantCulture));
+        }
+
+        private void RebuildLog()
+        {
+            logList.Clear();
+            if (log.Count == 0)
+            {
+                logList.Add(Text("Nothing yet. Messages about your city show up here after they fade from the top of the screen.", "ug-text--muted", Weight.Regular));
+                ((Label)logList.ElementAt(0)).style.whiteSpace = WhiteSpace.Normal;
+                return;
+            }
+
+            for (int i = log.Count - 1; i >= 0 && i >= log.Count - LogShown; i--)
+            {
+                LogEntry entry = log[i];
+                var row = new VisualElement();
+                row.AddToClassList("ug-log-entry");
+                Label text = Text(entry.Text + (entry.Count > 1 ? "  (×" + entry.Count + ")" : ""), "ug-text--soft", Weight.Regular);
+                text.style.whiteSpace = WhiteSpace.Normal;
+                row.Add(text);
+                row.Add(Text("Day " + entry.Day, "ug-text--muted", Weight.Regular));
+                logList.Add(row);
+            }
+        }
+
+        private void BuildLog()
+        {
+            logPanel = Panel("Notification log", false);
+            Place(logPanel, null, 84, 336, null);
+            logPanel.style.width = 340;
+            logPanel.style.alignItems = Align.Stretch;
+            logPanel.style.paddingLeft = 16;
+            logPanel.style.paddingRight = 16;
+            logPanel.style.paddingTop = 12;
+            logPanel.style.paddingBottom = 12;
+            logPanel.style.display = DisplayStyle.None;
+
+            var header = new VisualElement();
+            header.style.flexDirection = FlexDirection.Row;
+            header.style.alignItems = Align.Center;
+            Label title = Text("Notifications", null, Weight.SemiBold);
+            title.style.flexGrow = 1;
+            header.Add(title);
+            VisualElement clear = IconButton("minus", true, () => { log.Clear(); RebuildLog(); }, "Clear the log");
+            header.Add(clear);
+            VisualElement close = IconButton("chevron-down", true, ToggleLog, "Close the log");
+            close.style.marginLeft = 4;
+            header.Add(close);
+            logPanel.Add(header);
+
+            logList = new VisualElement();
+            logList.style.marginTop = 6;
+            logPanel.Add(logList);
         }
 
         // ---------------------------------------------------------------------------------------------
@@ -652,6 +837,7 @@ namespace UrbanGenesis.Game
             Place(panel, 24, 24, null, null);
             Size(panel, 258, 64);
             panel.RegisterCallback<ClickEvent>(e => { Action requested = MenuRequested; if (requested != null) { requested(); } });
+            Tip(panel, "Your city: click to open the menu (Esc). The bar shows the next population milestone");
             panel.style.paddingLeft = 14;
             panel.style.paddingRight = 14;
 
@@ -684,29 +870,38 @@ namespace UrbanGenesis.Game
         {
             VisualElement panel = Panel("Session controls", true);
             Place(panel, null, 24, 24, null);
-            Size(panel, 264, 48);
+            Size(panel, 300, 48);
             panel.style.paddingLeft = 6;
             panel.style.paddingRight = 6;
 
-            panel.Add(IconButton("undo-2", false, () => { Action a = UndoRequested; if (a != null) { a(); } }));
-            panel.Add(IconButton("redo-2", false, () => { Action a = RedoRequested; if (a != null) { a(); } }));
-            panel.Add(IconButton("route", false, () => { tools.ToggleTrafficOverlay(); Notify(tools.TrafficOverlayOn ? "Traffic overlay on: green is quiet, amber busy, red full (O toggles)." : "Traffic overlay off."); }));
-            panel.Add(IconButton("save", false, () => { Action requested = SaveRequested; if (requested != null) { requested(); } }));
+            VisualElement bell = IconButton("bell", false, ToggleLog, "Notifications: messages that have faded from the top of the screen");
+            bellBadge = new VisualElement();
+            bellBadge.AddToClassList("ug-badge");
+            bellBadge.pickingMode = PickingMode.Ignore;
+            bellBadge.style.display = DisplayStyle.None;
+            bellBadgeLabel = Text("", "ug-badge-text", Weight.SemiBold);
+            bellBadge.Add(bellBadgeLabel);
+            bell.Add(bellBadge);
+            panel.Add(bell);
+            panel.Add(IconButton("undo-2", false, () => { Action a = UndoRequested; if (a != null) { a(); } }, "Undo the last change (Ctrl+Z)"));
+            panel.Add(IconButton("redo-2", false, () => { Action a = RedoRequested; if (a != null) { a(); } }, "Redo (Ctrl+Y)"));
+            panel.Add(IconButton("route", false, () => { tools.ToggleTrafficOverlay(); Notify(tools.TrafficOverlayOn ? "Traffic overlay on: green is quiet, amber busy, red full (O toggles)." : "Traffic overlay off."); }, "Traffic overlay: shows how full the roads are (O)"));
+            panel.Add(IconButton("save", false, () => { Action requested = SaveRequested; if (requested != null) { requested(); } }, "Save the game"));
             var helpButton = new VisualElement();
             helpButton.AddToClassList("ug-btn");
             helpButton.style.justifyContent = Justify.Center;
             helpButton.Add(Text("?", null, Weight.SemiBold));
             helpButton.RegisterCallback<ClickEvent>(e => ToggleHelp());
             panel.Add(helpButton);
-            panel.Add(IconButton("settings-2", false, () => { Action requested = SettingsRequested; if (requested != null) { requested(); } }));
-            panel.Add(IconButton("menu", false, () => { Action requested = MainMenuRequested; if (requested != null) { requested(); } }));
+            panel.Add(IconButton("settings-2", false, () => { Action requested = SettingsRequested; if (requested != null) { requested(); } }, "Settings"));
+            panel.Add(IconButton("menu", false, () => { Action requested = MainMenuRequested; if (requested != null) { requested(); } }, "Leave to the main menu"));
         }
 
         private void BuildAdvisory()
         {
             advisoryPanel = Panel("City advisory", true);
             Place(advisoryPanel, null, 84, 24, null);
-            advisoryPanel.style.width = 264;
+            advisoryPanel.style.width = 300;
             advisoryPanel.style.minHeight = 60;
             advisoryPanel.style.alignItems = Align.FlexStart;
             advisoryPanel.style.paddingLeft = 14;
@@ -747,7 +942,7 @@ namespace UrbanGenesis.Game
                 minimapPanel.style.display = show ? DisplayStyle.Flex : DisplayStyle.None;
                 if (show) { mapButton.AddToClassList("ug-btn--on"); } else { mapButton.RemoveFromClassList("ug-btn--on"); }
                 Notify(show ? "Overview map shown (click it to jump there)." : "Overview map hidden.", 3f);
-            });
+            }, "Overview map: show or hide the minimap");
             mapButton.AddToClassList("ug-btn--on");
             panel.Add(mapButton);
         }
@@ -786,6 +981,7 @@ namespace UrbanGenesis.Game
             compassArrow.pickingMode = PickingMode.Ignore;
             north.Add(compassArrow);
             north.RegisterCallback<ClickEvent>(e => rig.FaceNorth());
+            Tip(north, "Compass: click to turn the camera to face north");
             panel.Add(north);
 
             var divider = Divider(false);
@@ -794,9 +990,9 @@ namespace UrbanGenesis.Game
             divider.style.marginBottom = 2;
             panel.Add(divider);
 
-            panel.Add(IconButton("plus", false, () => rig.ZoomStep(1)));
-            panel.Add(IconButton("minus", false, () => rig.ZoomStep(-1)));
-            panel.Add(IconButton("locate-fixed", false, () => rig.Recenter()));
+            panel.Add(IconButton("plus", false, () => rig.ZoomStep(1), "Zoom in"));
+            panel.Add(IconButton("minus", false, () => rig.ZoomStep(-1), "Zoom out"));
+            panel.Add(IconButton("locate-fixed", false, () => rig.Recenter(), "Recentre the camera on the middle of the map"));
         }
 
         private void BuildToolArea()
@@ -821,8 +1017,8 @@ namespace UrbanGenesis.Game
             roadOptions = new VisualElement();
             roadOptions.style.flexDirection = FlexDirection.Row;
             roadOptions.style.alignItems = Align.Center;
-            chipStraight = Chip("Straight", () => tools.SetRoadMode(RoadMode.Straight), null);
-            chipCurved = Chip("Curved", () => tools.SetRoadMode(RoadMode.Curved), null);
+            chipStraight = Chip("Straight", () => tools.SetRoadMode(RoadMode.Straight), null, "Build roads in straight pieces");
+            chipCurved = Chip("Curved", () => tools.SetRoadMode(RoadMode.Curved), null, "Build curved roads");
             roadOptions.Add(chipStraight);
             roadOptions.Add(chipCurved);
             var typeDivider = new VisualElement();
@@ -866,10 +1062,10 @@ namespace UrbanGenesis.Game
             junctionLabel.style.marginLeft = 8;
             junctionLabel.style.marginRight = 10;
             junctionOptions.Add(junctionLabel);
-            lightsChip = Chip("Traffic lights: on", () => tools.ToggleSelectedLights(), null);
+            lightsChip = Chip("Traffic lights: on", () => tools.ToggleSelectedLights(), null, "Switch the traffic lights of the selected junction on or off (T)");
             lightsChipLabel = (Label)lightsChip.ElementAt(0);
             junctionOptions.Add(lightsChip);
-            resetLanesChip = Chip("Reset lanes", () => tools.ResetSelectedLanes(), null);
+            resetLanesChip = Chip("Reset lanes", () => tools.ResetSelectedLanes(), null, "Put the selected junction back to its default lane connections");
             junctionOptions.Add(resetLanesChip);
             optionsPanel.Add(junctionOptions);
 
@@ -884,9 +1080,9 @@ namespace UrbanGenesis.Game
             zoneOptions = new VisualElement();
             zoneOptions.style.flexDirection = FlexDirection.Row;
             zoneOptions.style.alignItems = Align.Center;
-            zoneChips[0] = Chip("Residential", () => tools.SetTool(ToolType.ZoneResidential), "ug-dot--r");
-            zoneChips[1] = Chip("Commercial", () => tools.SetTool(ToolType.ZoneCommercial), "ug-dot--c");
-            zoneChips[2] = Chip("Industrial", () => tools.SetTool(ToolType.ZoneIndustrial), "ug-dot--i");
+            zoneChips[0] = Chip("Residential", () => tools.SetTool(ToolType.ZoneResidential), "ug-dot--r", "Residential (2): small homes. Residents need jobs, shops and services");
+            zoneChips[1] = Chip("Commercial", () => tools.SetTool(ToolType.ZoneCommercial), "ug-dot--c", "Commercial (3): shops and offices. They need customers and workers");
+            zoneChips[2] = Chip("Industrial", () => tools.SetTool(ToolType.ZoneIndustrial), "ug-dot--i", "Industrial (4): factories and workshops. They give jobs and goods");
             zoneOptions.Add(zoneChips[0]);
             zoneOptions.Add(zoneChips[1]);
             zoneOptions.Add(zoneChips[2]);
@@ -894,16 +1090,16 @@ namespace UrbanGenesis.Game
             {
                 if (sim.IsUnlocked(Feature.DenseResidential)) { tools.SetTool(ToolType.ZoneDense); }
                 else { Notify("Dense residential zones unlock at 5,000 residents.", 5f); }
-            }, "ug-dot--r");
+            }, "ug-dot--r", "Dense residential: apartment blocks and high-rises. Unlocks at 5,000 residents");
             zoneOptions.Add(zoneChips[4]);
-            zoneChips[3] = Chip("Clear zoning", () => tools.SetTool(ToolType.ZoneClear), null);
+            zoneChips[3] = Chip("Clear zoning", () => tools.SetTool(ToolType.ZoneClear), null, "Clear zoning (8): take the zoning off the land");
             zoneOptions.Add(zoneChips[3]);
             var zoneDivider = Divider(true);
             zoneDivider.style.height = 20;
             zoneDivider.style.marginLeft = 6;
             zoneDivider.style.marginRight = 6;
             zoneOptions.Add(zoneDivider);
-            chipFill = Chip("Fill side", () => tools.SetFillMode(!tools.FillMode), null);
+            chipFill = Chip("Fill side", () => tools.SetFillMode(!tools.FillMode), null, "Fill side: zone the whole side of a road with one click");
             zoneOptions.Add(chipFill);
             optionsPanel.Add(zoneOptions);
 
@@ -1023,6 +1219,19 @@ namespace UrbanGenesis.Game
                 (Func<string>)(() => CivicInfo.Name(shape) + "  " + CitySimulation.FormatMoney(CivicInfo.Cost(shape)) + (sim.IsUnlocked(shape) ? "" : "  (locked)")));
         }
 
+        private string GroupTip(string name)
+        {
+            if (name == "Power cable") { return "Power cable: click a road to lay a cable along it. The road is closed for " + CitySimulation.UtilityWorkDays + " days"; }
+            if (name == "Water pipe") { return "Water pipe: click to start, click again to lay it. Only the roads it runs under are closed, for " + CitySimulation.UtilityWorkDays + " days"; }
+            foreach (BuildingShape shape in new[] { BuildingShape.PowerPlant, BuildingShape.WaterTower, BuildingShape.SewageOutlet, BuildingShape.Hospital,
+                BuildingShape.PoliceStation, BuildingShape.FireStation, BuildingShape.School })
+            {
+                if (CivicInfo.Name(shape) == name) { return name + ": " + CivicInfo.Description(shape); }
+            }
+
+            return name;
+        }
+
         private VisualElement BuildGroupRow((string, Action, Func<bool>, Func<string>)[] entries)
         {
             var row = new VisualElement();
@@ -1030,7 +1239,7 @@ namespace UrbanGenesis.Game
             row.style.alignItems = Align.Center;
             foreach (var entry in entries)
             {
-                VisualElement chip = Chip(entry.Item4(), entry.Item2, null);
+                VisualElement chip = Chip(entry.Item4(), entry.Item2, null, GroupTip(entry.Item1));
                 var chipInfo = new GroupChip { Element = chip, Label = (Label)chip.ElementAt(0), IsOn = entry.Item3, Text = entry.Item4 };
                 groupChips.Add(chipInfo);
                 row.Add(chip);
@@ -1055,6 +1264,26 @@ namespace UrbanGenesis.Game
             return button;
         }
 
+        private static string ToolTip(string label)
+        {
+            switch (label)
+            {
+                case "Roads": return "Roads (1): build roads. Straight or curved, several types";
+                case "Upgrade": return "Upgrade (7, U): rebuild a road as another type";
+                case "Junctions": return "Junctions (6, J): traffic lights and lane connections";
+                case "Zoning": return "Zoning (2-4): paint where homes, shops and factories may grow";
+                case "Power": return "Power: lay cables along roads and place power plants";
+                case "Water": return "Water: draw pipes, place water towers and sewage outlets";
+                case "Services": return "Services: hospital, police, fire station and school, unlocked by population milestones";
+                case "Transit": return "Transit: planned for a later version";
+                case "Parks": return "Parks: planned for a later version";
+                case "Terrain": return "Terrain: planned for a later version";
+                case "Inspect": return "Inspect (9, I): click a building or road to see its details";
+                case "Demolish": return "Demolish (5): remove roads, buildings and pipes";
+                default: return label;
+            }
+        }
+
         private void AddTool(VisualElement bar, string iconName, string label, bool available, Func<bool> isOn, Action click)
         {
             var tool = new VisualElement();
@@ -1072,6 +1301,7 @@ namespace UrbanGenesis.Game
             indicator.pickingMode = PickingMode.Ignore;
             tool.Add(indicator);
 
+            Tip(tool, ToolTip(label));
             string toolName = label;
             if (available)
             {
@@ -1109,8 +1339,8 @@ namespace UrbanGenesis.Game
             date.style.minWidth = 75;
             clockGroup.Add(date);
 
-            pauseButton = IconButton("pause", true, () => clock.SetSpeedLevel(0));
-            playButton = IconButton("play", true, () => clock.SetSpeedLevel(Mathf.Max(1, lastRunningSpeed)));
+            pauseButton = IconButton("pause", true, () => clock.SetSpeedLevel(0), "Pause (Space)");
+            playButton = IconButton("play", true, () => clock.SetSpeedLevel(Mathf.Max(1, lastRunningSpeed)), "Play (Space)");
             var speed = new VisualElement();
             speed.AddToClassList("ug-btn");
             speed.AddToClassList("ug-btn--28");
@@ -1118,7 +1348,8 @@ namespace UrbanGenesis.Game
             speedLabel.style.fontSize = 11;
             speed.Add(speedLabel);
             speed.RegisterCallback<ClickEvent>(e => CycleSpeed());
-            VisualElement fast = IconButton("fast-forward", true, () => clock.SetSpeedLevel(Mathf.Min(TickClock.MaxSpeedLevel, Mathf.Max(1, clock.SpeedLevel) + (clock.IsPaused ? 0 : 1))));
+            Tip(speed, "Game speed: click to change it (the number is how many times faster than normal)");
+            VisualElement fast = IconButton("fast-forward", true, () => clock.SetSpeedLevel(Mathf.Min(TickClock.MaxSpeedLevel, Mathf.Max(1, clock.SpeedLevel) + (clock.IsPaused ? 0 : 1))), "Faster");
             pauseButton.style.marginRight = 2;
             playButton.style.marginRight = 2;
             speed.style.marginRight = 2;
@@ -1130,12 +1361,12 @@ namespace UrbanGenesis.Game
 
             panel.Add(Divider(true));
 
-            VisualElement treasury = Metric("wallet", "Treasury", out treasuryValue, out treasuryChange);
+            VisualElement treasury = Metric("wallet", "Treasury", out treasuryValue, out treasuryChange, "Treasury: the money you can spend. Taxes come in every day, road upkeep goes out");
             treasuryValue.text = "—";
             treasuryChange.text = "";
             panel.Add(treasury);
-            panel.Add(Metric("users", "Population", out populationValue, out populationChange));
-            panel.Add(Metric("building-2", "Jobs", out jobsValue, out jobsChange));
+            panel.Add(Metric("users", "Population", out populationValue, out populationChange, "Population: the residents living in your city and how fast it is growing"));
+            panel.Add(Metric("building-2", "Jobs", out jobsValue, out jobsChange, "Jobs: filled jobs / all jobs. Unemployed residents need more shops and factories, free jobs need more homes"));
 
             panel.Add(Divider(true));
 
@@ -1175,11 +1406,13 @@ namespace UrbanGenesis.Game
                 demand.Add(zone);
             }
 
+            Tip(demand, "Demand: what the city wants next. R = homes, C = shops and offices, I = factories. A tall bar means zone more of it");
             panel.Add(demand);
             panel.Add(Divider(true));
 
             // Milestone
             var milestone = new VisualElement();
+            Tip(milestone, "Next population milestone and what reaching it unlocks");
             milestone.style.width = 132;
             var target = new VisualElement();
             target.style.flexDirection = FlexDirection.Row;
@@ -1301,9 +1534,10 @@ namespace UrbanGenesis.Game
             }
         }
 
-        private VisualElement Metric(string iconName, string label, out Label value, out Label change)
+        private VisualElement Metric(string iconName, string label, out Label value, out Label change, string tip = null)
         {
             var metric = new VisualElement();
+            Tip(metric, tip);
             metric.style.flexDirection = FlexDirection.Row;
             metric.style.alignItems = Align.Center;
             VisualElement icon = Icon(iconName, "ug-icon--metric");
@@ -1447,6 +1681,7 @@ namespace UrbanGenesis.Game
             UpdateInspect();
             UpdateSummary();
             RefreshMinimap();
+            RefreshTooltip();
 
             // Advisory: the tool's live message first, then a transient notice, then a hint for what to do next.
             string title;

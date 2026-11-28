@@ -18,6 +18,26 @@ namespace UrbanGenesis.Game
             Render(container, title, saving, choose, back, status, 0);
         }
 
+        /// <summary>Asks before a used slot is overwritten. Cancel goes back to the list.</summary>
+        private static void ConfirmOverwrite(VisualElement container, string title, Action<int> choose, Action back, int slot, SaveGame existing)
+        {
+            container.Clear();
+            container.style.width = 440;
+            container.Add(MenuUi.Text("Overwrite slot " + slot + "?", "ug-text--title", MenuUi.Weight.SemiBold));
+            var gap = new VisualElement();
+            gap.style.height = 10;
+            container.Add(gap);
+            Label what = MenuUi.Text("It holds " + existing.CityName + " (" + existing.Population.ToString("N0") + " residents, saved " + existing.SavedAt
+                + "). Saving replaces it for good.", "ug-menu-note", MenuUi.Weight.Regular);
+            what.style.whiteSpace = WhiteSpace.Normal;
+            container.Add(what);
+            var space = new VisualElement();
+            space.style.height = 16;
+            container.Add(space);
+            container.Add(MenuUi.Button("Overwrite", "save", true, () => choose(slot)));
+            container.Add(MenuUi.Button("Cancel", "menu", false, () => Render(container, title, true, choose, back, "", 0)));
+        }
+
         private static void Render(VisualElement container, string title, bool saving, Action<int> choose, Action back, string status, int armed)
         {
             container.Clear();
@@ -47,7 +67,14 @@ namespace UrbanGenesis.Game
                 bool enabled = saving || save != null;
                 var row = new VisualElement();
                 row.style.flexDirection = FlexDirection.Row;
-                VisualElement button = MenuUi.Button(label, saving ? "save" : "play", false, () => choose(thisSlot), enabled);
+                SaveGame existing = save;
+                Action pick = () => choose(thisSlot);
+                if (saving && existing != null)
+                {
+                    pick = () => ConfirmOverwrite(container, title, choose, back, thisSlot, existing);
+                }
+
+                VisualElement button = MenuUi.Button(label, saving ? "save" : "play", false, pick, enabled);
                 button.style.flexGrow = 1;
                 row.Add(button);
 

@@ -1442,8 +1442,13 @@ namespace UrbanGenesis.Game
             }
         }
 
+        /// <summary>Raised with every message that tells the player what an action did (for the notification log).</summary>
+        public event Action<string> ResultShown;
+
         private void ShowResult(string text)
         {
+            Action<string> shown = ResultShown;
+            if (shown != null) { shown(text); }
             resultText = text;
             resultUntil = Time.unscaledTime + ResultMessageSeconds;
         }

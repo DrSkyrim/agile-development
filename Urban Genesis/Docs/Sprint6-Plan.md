@@ -86,6 +86,12 @@ Order rule: fix what confuses a first-time player, then show information, then p
 - [x] Left: the placeholder panel keeps only the overview map button (layers, statistics and policies removed). The button shows and hides the minimap in the bottom left corner.
 - [x] Bottom toolbar: the greyed-out Transit, Parks and Terrain placeholders stay, to show that features are still in progress.
 
+## Usability additions (2026-11-28)
+
+- [x] Saving into a used slot asks for confirmation (shows the city it holds) before overwriting.
+- [x] Hover tooltips on toolbar buttons, metrics, chips, zone options and facilities.
+- [x] Notification log: a bell button (with unread badge) opens a log of the latest messages with day numbers; messages fade from the top banner but stay in the log. Not tested in the engine yet (compile-checked only).
+
 ## Phase G: menus (save slots and settings)
 
 - [x] Five save slots. Main menu: Continue (the most recently saved slot), Load game (slot list, minus button deletes after a second click), New city, Settings, Quit. Pause menu: Save (to the city's slot), Save to another slot, Settings, Main menu; the toolbar save button saves straight to the city's slot, or opens the slot list for a new city. An old single-slot save appears in slot 1.

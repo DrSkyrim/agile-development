@@ -74,7 +74,7 @@ Save slots
 - [ ] Main menu with no saves: Continue and Load game are greyed out.
 - [ ] Pause menu (Esc or city name) without a save: "Save game" opens a list of five slots. Saving into slot 2 works and shows "Game saved to slot 2".
 - [ ] Afterwards the pause menu shows "Save (slot 2)" and "Save to another slot". The toolbar save button saves straight into slot 2.
-- [ ] Saving over a used slot overwrites it. The list shows city name, residents and time.
+- [ ] Saving over a used slot first asks "Overwrite slot N?" (names the city it holds); Overwrite replaces it, Cancel goes back to the list. The list shows city name, residents and time.
 - [ ] Main menu: Continue loads the most recently saved slot; Load game shows the list and loads the slot you click. Cities in different slots stay separate.
 - [ ] The minus button beside a used slot deletes it only after a second click (note says so).
 - [ ] "Save and exit" on a never-saved city asks for a slot first, then returns to the main menu.
@@ -98,7 +98,13 @@ Settings (main menu and pause menu)
 ## UI clean-up
 
 - [ ] Top right has no weather/temperature any more; the session buttons (undo, redo, traffic overlay, save, ?, settings, menu) fit without being squeezed, and the settings button opens the settings screen.
-- [ ] No notifications button. The left side has only the overview map button; it is lit while the minimap is shown, and clicking it hides or shows the minimap in the bottom left corner. The bottom toolbar still shows the greyed-out Transit, Parks and Terrain tools (placeholders for future features).
+- [ ] The left side has only the overview map button; it is lit while the minimap is shown, and clicking it hides or shows the minimap in the bottom left corner. The bottom toolbar still shows the greyed-out Transit, Parks and Terrain tools (placeholders for future features).
+
+## Tooltips and notification log
+
+- [ ] Resting the mouse on any toolbar button, metric, chip, zone option, facility or session button for about a third of a second shows a small tooltip explaining it; it disappears when the mouse leaves and never runs off the screen.
+- [ ] The bell button (top right, left of undo) opens the Notifications log; closing it with the arrow button works. It shows the latest 12 messages (events, milestones, action results) with the day, repeated ones as (×N). Clear empties it.
+- [ ] Messages still appear briefly at the top; a red badge on the bell counts new ones while the log is closed. Opening the log clears the badge. Opening help closes the log and vice versa.
 
 ## Other
 
