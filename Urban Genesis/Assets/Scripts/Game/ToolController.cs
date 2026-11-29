@@ -176,7 +176,7 @@ namespace UrbanGenesis.Game
                     if (UtilityKind == UtilityKind.Power) { return "Click a road to lay a power cable along it."; }
                     return pipeDrawing ? "Click to lay the pipe to there and carry on. Right-click or Esc stops." : "Click to start a water pipe anywhere. Pipes that cross or touch are joined.";
                 case ToolType.Inspect: return "Point at a building or a road to see its details.";
-                case ToolType.Upgrade: return RoadFacts(UpgradeType) + " Click a road to rebuild it (you pay the difference).";
+                case ToolType.Upgrade: return RoadFacts(UpgradeType) + " Click a road to rebuild it (you pay the difference). It is closed for " + CitySimulation.UpgradeWorkDays + " days, then changes type.";
                 case ToolType.Bulldoze: return "Click or drag to demolish. Roads, cables, pipes and civic buildings refund half their price; zoned buildings were free.";
                 case ToolType.ZoneClear: return "Drag over zoned land to clear zoning. Esc leaves the tool.";
                 case ToolType.None: return "";
@@ -758,7 +758,7 @@ namespace UrbanGenesis.Game
                 AnnounceChange();
                 string error = sim.UpgradeRoad(hover, UpgradeType);
                 if (error != null) { DiscardChange(); }
-                ShowResult(error ?? "Rebuilt as a " + target + ".");
+                ShowResult(error ?? "Roadworks started: closed for " + CitySimulation.UpgradeWorkDays + " days, then rebuilt as a " + target + ".");
                 shownRevision = -1;
             }
         }

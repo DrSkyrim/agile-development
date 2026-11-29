@@ -81,6 +81,13 @@ namespace UrbanGenesis.Tests
             Assert.IsTrue(plan.IsValid, plan.Error);
             Assert.Greater(plan.Demolitions.Count, 0);
             Assert.IsNull(city.UpgradeRoad(road, RoadType.Avenue));
+            Assert.AreEqual(RoadType.Street, road.Type, "still the old road while the crews work");
+            Assert.IsTrue(road.IsClosed);
+            Assert.AreEqual(RoadType.Avenue, city.PendingUpgrade(road));
+            Assert.IsNotNull(city.UpgradeRoad(road, RoadType.Avenue), "already being rebuilt");
+            for (int i = 0; i < (CitySimulation.UpgradeWorkDays + 1) * GameTime.TicksPerDay; i++) { city.Step(); }
+            Assert.IsFalse(road.IsClosed);
+            Assert.IsNull(city.PendingUpgrade(road));
             Assert.AreEqual(RoadType.Avenue, road.Type);
             Assert.AreEqual(22.0, road.Width, 0.001);
             Assert.Less(city.Treasury.Balance, balance);

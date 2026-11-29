@@ -96,7 +96,20 @@ namespace UrbanGenesis.Simulation
                 {
                     worksUntil.Remove(id);
                     RoadSegment done = Roads.GetSegment(id);
-                    if (done != null)
+                    RoadType newType;
+                    if (done != null && upgradeTo.TryGetValue(id, out newType))
+                    {
+                        upgradeTo.Remove(id);
+                        done.OpenFraction = 1f;
+                        // Anything that grew back beside the old road and now stands in the way goes.
+                        foreach (Building b in BuildingsLostToUpgrade(done, newType)) { DemolishWithRefund(b); }
+                        Roads.Retype(done, newType);
+                        RefreshAround(done);
+                        Treasury.Recompute();
+                        Revision++;
+                        RaiseEvent("Roadworks finished: " + RoadSpecs.Name(newType).ToLowerInvariant() + " #" + id + " is open.");
+                    }
+                    else if (done != null)
                     {
                         done.OpenFraction = 1f;
                         RaiseEvent("Roadworks finished: " + RoadSpecs.Name(done.Type).ToLowerInvariant() + " #" + id + " is open again.");
@@ -513,6 +526,14 @@ namespace UrbanGenesis.Simulation
                 return plan;
             }
 
+            foreach (Building b in BuildingsLostToUpgrade(segment, type)) { plan.Demolitions.Add(b); }
+            double refund = Treasury.RoadCost(segment.Length, segment.Type) * Treasury.RefundShare;
+            plan.Cost = Math.Max(0.0, Treasury.RoadCost(segment.Length, type) - refund);
+            return plan;
+        }
+
+        private HashSet<Building> BuildingsLostToUpgrade(RoadSegment segment, RoadType type)
+        {
             var gone = new HashSet<Building>(BuildingsOnRoad(segment.Curve, type));
             foreach (Building b in buildings.Values)
             {
@@ -522,10 +543,7 @@ namespace UrbanGenesis.Simulation
                 }
             }
 
-            foreach (Building b in gone) { plan.Demolitions.Add(b); }
-            double refund = Treasury.RoadCost(segment.Length, segment.Type) * Treasury.RefundShare;
-            plan.Cost = Math.Max(0.0, Treasury.RoadCost(segment.Length, type) - refund);
-            return plan;
+            return gone;
         }
 
         /// <summary>Rebuilds a road as another type, demolishing the buildings the plan lists. Returns an error message, or null on success.</summary>
@@ -535,6 +553,16 @@ namespace UrbanGenesis.Simulation
             if (!plan.IsValid)
             {
                 return plan.Error;
+            }
+
+            if (upgradeTo.ContainsKey(segment.Id))
+            {
+                return "This road is already being rebuilt.";
+            }
+
+            if (segment.IsClosed && !HasRoadworks(segment))
+            {
+                return "The road is closed right now. Try again when it reopens.";
             }
 
             if (!Treasury.CanAfford(plan.Cost))
@@ -555,7 +583,9 @@ namespace UrbanGenesis.Simulation
             }
 
             Treasury.Charge(plan.Cost);
-            Roads.Retype(segment, type);
+            // The work takes a few days: the road is closed meanwhile and changes type when it reopens.
+            upgradeTo[segment.Id] = type;
+            StartRoadworks(segment, UpgradeWorkDays);
             RefreshAround(segment);
             Treasury.Recompute();
             Revision++;
@@ -600,6 +630,14 @@ namespace UrbanGenesis.Simulation
                 worksUntil[second.Id] = until;
             }
 
+            RoadType pending;
+            if (upgradeTo.TryGetValue(old.Id, out pending))
+            {
+                upgradeTo.Remove(old.Id);
+                upgradeTo[first.Id] = pending;
+                upgradeTo[second.Id] = pending;
+            }
+
             servicesDirty = true;
         }
 
@@ -613,6 +651,7 @@ namespace UrbanGenesis.Simulation
         {
             ClearRemovedLots(Lots.RemoveSegment(segment.Id));
             worksUntil.Remove(segment.Id);
+            upgradeTo.Remove(segment.Id);
             servicesDirty = true;
             RefreshAround(segment);
             Revision++;

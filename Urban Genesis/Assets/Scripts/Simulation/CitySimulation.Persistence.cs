@@ -53,6 +53,8 @@ namespace UrbanGenesis.Simulation
             {
                 s.WorkSegments.Add(work.Key);
                 s.WorkReopenTicks.Add(work.Value);
+                RoadType pending;
+                s.WorkUpgradeTypes.Add(upgradeTo.TryGetValue(work.Key, out pending) ? (int)pending : -1);
             }
 
             foreach (RoadSegment seg in Roads.Segments)
@@ -209,6 +211,10 @@ namespace UrbanGenesis.Simulation
             for (int i = 0; s.WorkSegments != null && i < s.WorkSegments.Count && i < s.WorkReopenTicks.Count; i++)
             {
                 city.worksUntil[s.WorkSegments[i]] = s.WorkReopenTicks[i];
+                if (s.WorkUpgradeTypes != null && i < s.WorkUpgradeTypes.Count && s.WorkUpgradeTypes[i] >= 0)
+                {
+                    city.upgradeTo[s.WorkSegments[i]] = (RoadType)s.WorkUpgradeTypes[i];
+                }
             }
 
 
