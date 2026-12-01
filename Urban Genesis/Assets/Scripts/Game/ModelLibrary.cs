@@ -81,7 +81,7 @@ namespace UrbanGenesis.Game
             { BuildingShape.Factory, new[] { Factory(1), Factory(2) } },
             { BuildingShape.SiloYard, new[] { Factory(2), Factory(1) } },
 
-            { BuildingShape.ApartmentBlock, new[] { HighRise("Cube.002"), HighRise("Cube") } },
+            { BuildingShape.ApartmentBlock, new[] { HighRise("Cube"), HighRise("Cube.002") } },
             { BuildingShape.HighRise, new[] { HighRise("Cube.003"), HighRise("Cube.002"), HighRise("Cube") } },
         };
 

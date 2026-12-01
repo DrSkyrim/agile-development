@@ -14,18 +14,18 @@ namespace UrbanGenesis.Simulation
     /// </summary>
     public static class BuildingCatalog
     {
-        // Small homes only: the biggest is a two-storey building with four apartments. Residents come from Homes
+        // Small homes only, each on 2x2 to 3x3 plots (the 1x1 bungalow fills the gaps). Residents come from Homes
         // (two to four people per home), so the population grows slowly.
         private static readonly BuildingTemplate[] Residential =
         {
-            new BuildingTemplate(BuildingShape.Cottage,   ZoneType.Residential, 1, 1, 1, 2, 5.0, 1),
-            new BuildingTemplate(BuildingShape.Bungalow,  ZoneType.Residential, 1, 1, 1, 1, 3.5, 1),
-            new BuildingTemplate(BuildingShape.Chalet,    ZoneType.Residential, 1, 1, 1, 2, 1.5, 1),
-            new BuildingTemplate(BuildingShape.Villa,     ZoneType.Residential, 1, 1, 2, 2, 1.5, 1),
-            new BuildingTemplate(BuildingShape.Farmhouse, ZoneType.Residential, 1, 2, 1, 2, 1.5, 1),
-            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 2, 1, 1, 2, 3.0, 2),
-            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 3, 1, 1, 2, 1.5, 3),
-            new BuildingTemplate(BuildingShape.FourPlex,  ZoneType.Residential, 2, 1, 2, 2, 1.5, 4)
+            new BuildingTemplate(BuildingShape.Cottage,   ZoneType.Residential, 2, 2, 1, 2, 5.0, 3),
+            new BuildingTemplate(BuildingShape.Bungalow,  ZoneType.Residential, 1, 1, 1, 1, 2.0, 1),
+            new BuildingTemplate(BuildingShape.Chalet,    ZoneType.Residential, 2, 2, 1, 2, 2.0, 3),
+            new BuildingTemplate(BuildingShape.Villa,     ZoneType.Residential, 3, 3, 2, 2, 1.0, 6),
+            new BuildingTemplate(BuildingShape.Farmhouse, ZoneType.Residential, 2, 2, 1, 2, 1.5, 3),
+            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 2, 2, 1, 2, 3.0, 4),
+            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 3, 3, 1, 2, 1.0, 8),
+            new BuildingTemplate(BuildingShape.FourPlex,  ZoneType.Residential, 2, 2, 2, 2, 1.5, 4)
         };
 
         private static readonly BuildingTemplate[] Commercial =
@@ -54,8 +54,8 @@ namespace UrbanGenesis.Simulation
 
         private static readonly BuildingTemplate[] Dense =
         {
-            new BuildingTemplate(BuildingShape.ApartmentBlock, ZoneType.DenseResidential, 2, 1, 5, 8, 4.0, 8),
-            new BuildingTemplate(BuildingShape.HighRise,       ZoneType.DenseResidential, 2, 2, 9, 14, 3.0, 16),
+            new BuildingTemplate(BuildingShape.ApartmentBlock, ZoneType.DenseResidential, 3, 2, 5, 8, 4.0, 12),
+            new BuildingTemplate(BuildingShape.HighRise,       ZoneType.DenseResidential, 3, 3, 9, 14, 3.0, 24),
             new BuildingTemplate(BuildingShape.ApartmentBlock, ZoneType.DenseResidential, 1, 1, 4, 6, 1.0, 4)
         };
 

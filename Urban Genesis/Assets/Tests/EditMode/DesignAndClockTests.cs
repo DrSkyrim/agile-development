@@ -171,13 +171,13 @@ namespace UrbanGenesis.Tests
     public class ResidentialTests
     {
         [Test]
-        public void ResidentialBuildings_AreSmallHomes_WithAtMostFourApartmentsAndTwoFloors()
+        public void ResidentialBuildings_AreLowHomes_OnTwoByTwoToThreeByThreePlots()
         {
             foreach (BuildingTemplate t in BuildingCatalog.ForZone(ZoneType.Residential))
             {
-                Assert.IsTrue(t.Homes >= 1 && t.Homes <= 4, t.Shape + " homes " + t.Homes);
+                Assert.IsTrue(t.Homes >= 1 && t.Homes <= t.CellCount, t.Shape + " homes " + t.Homes);
                 Assert.IsTrue(t.MaxFloors <= 2, t.Shape + " is taller than two floors");
-                Assert.IsTrue(t.CellCount <= 3, t.Shape + " is too big");
+                Assert.IsTrue(t.CellCount <= 9, t.Shape + " is too big");
             }
         }
 

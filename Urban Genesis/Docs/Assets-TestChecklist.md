@@ -12,3 +12,9 @@ Models used are listed in `Assets-Memory.md`. Still block models: school, ambula
 - [ ] Demolishing, saving and loading, the pop-in animation, fire overlay and the Inspect panel still work.
 - [ ] Frame rate stays acceptable in a big city (models are heavier than blocks). Tell me if it drops.
 - [ ] The console shows no "Model ... not found" warnings.
+
+## Bigger homes and dense housing
+- [ ] Houses now stand on 2x2 or 3x3 plots (a 1x1 bungalow still fills gaps); homes look bigger and fewer fit along a road. Row houses and the villa are the biggest.
+- [ ] Apartment blocks use 3x2 plots and high-rises 3x3; they still need 5,000 residents to unlock.
+- [ ] Population still grows at a similar pace (homes per building were raised to match the bigger plots).
+- [ ] Old saves: buildings whose size changed (all houses and dense buildings) are not restored from a save made before this change; zoning stays and they grow again.
