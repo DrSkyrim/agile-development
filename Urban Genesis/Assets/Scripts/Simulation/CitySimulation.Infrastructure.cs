@@ -552,6 +552,9 @@ namespace UrbanGenesis.Simulation
 
         public const int UtilityWorkDays = 3;
 
+        /// <summary>How long a road stays closed while it is rebuilt as another type.</summary>
+        public const int UpgradeWorkDays = 4;
+
         /// <summary>Two pipes closer together than this (crossing, touching, ends meeting) are joined.</summary>
         public const double PipeConnectRadius = 4.0;
 
@@ -568,6 +571,14 @@ namespace UrbanGenesis.Simulation
         public const double MaxPipeLength = 600.0;
 
         private readonly Dictionary<int, int> worksUntil = new Dictionary<int, int>();
+        private readonly Dictionary<int, RoadType> upgradeTo = new Dictionary<int, RoadType>();
+
+        /// <summary>The type a road is being rebuilt as, or null when no upgrade is under way.</summary>
+        public RoadType? PendingUpgrade(RoadSegment segment)
+        {
+            RoadType type;
+            return upgradeTo.TryGetValue(segment.Id, out type) ? (RoadType?)type : null;
+        }
         private readonly List<WaterPipe> pipes = new List<WaterPipe>();
         private int nextPipeId = 1;
 
@@ -584,9 +595,9 @@ namespace UrbanGenesis.Simulation
         /// Closes the road for <see cref="UtilityWorkDays"/> days from now. If crews are already digging there,
         /// the closure is simply extended, so a cable laid on top of a pipe costs only the extra days.
         /// </summary>
-        private void StartRoadworks(RoadSegment segment)
+        private void StartRoadworks(RoadSegment segment, int days = UtilityWorkDays)
         {
-            int end = TickCount + UtilityWorkDays * GameTime.TicksPerDay;
+            int end = TickCount + days * GameTime.TicksPerDay;
             int existing;
             if (worksUntil.TryGetValue(segment.Id, out existing) && existing > end) { end = existing; }
             worksUntil[segment.Id] = end;

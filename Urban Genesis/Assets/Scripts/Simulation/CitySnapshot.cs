@@ -38,6 +38,9 @@ namespace UrbanGenesis.Simulation
         public List<int> WorkSegments = new List<int>();
         public List<int> WorkReopenTicks = new List<int>();
 
+        /// <summary>For each entry of WorkSegments: the road type being built, or -1 for cable and pipe work.</summary>
+        public List<int> WorkUpgradeTypes = new List<int>();
+
         /// <summary>Water pipes as ax, ay, bx, by, ax, ay, ...</summary>
         public List<double> Pipes = new List<double>();
 

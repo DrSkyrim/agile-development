@@ -92,6 +92,8 @@ Order rule: fix what confuses a first-time player, then show information, then p
 - [x] Hover tooltips on toolbar buttons, metrics, chips, zone options and facilities.
 - [x] Notification log: a bell button (with unread badge) opens a log of the latest messages with day numbers; messages fade from the top banner but stay in the log. Not tested in the engine yet (compile-checked only).
 
+- [x] Upgrading a road now takes 4 days: you pay and buildings in the way go at once, the road is closed (orange) meanwhile and changes type when it reopens. Anything that grew back in the way is cleared at that moment. Saved with the game; a road cannot be upgraded twice at once.
+
 ## Phase G: menus (save slots and settings)
 
 - [x] Five save slots. Main menu: Continue (the most recently saved slot), Load game (slot list, minus button deletes after a second click), New city, Settings, Quit. Pause menu: Save (to the city's slot), Save to another slot, Settings, Main menu; the toolbar save button saves straight to the city's slot, or opens the slot list for a new city. An old single-slot save appears in slot 1.
@@ -100,6 +102,7 @@ Order rule: fix what confuses a first-time player, then show information, then p
 
 ## Still open
 
+- Wishlist, for later consultation: should building a new road that creates an intersection (splitting an existing road) close that road for a few days? Not decided; ask the team before building it.
 - Roads cannot be built when zoomed out (Phase A, needs details from the tester).
 - Out of scope for the course: pollution indicator, happiness.
 - Day/night cycle, sound and music, real models and textures: waiting for a way to hand over asset files (Git LFS setup postponed).

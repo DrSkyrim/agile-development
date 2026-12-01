@@ -106,6 +106,13 @@ Settings (main menu and pause menu)
 - [ ] The bell button (top right, left of undo) opens the Notifications log; closing it with the arrow button works. It shows the latest 12 messages (events, milestones, action results) with the day, repeated ones as (×N). Clear empties it.
 - [ ] Messages still appear briefly at the top; a red badge on the bell counts new ones while the log is closed. Opening the log clears the badge. Opening help closes the log and vice versa.
 
+## Road upgrade works
+
+- [ ] Upgrade a road: you are charged and the buildings in the way go at once, the road turns orange and closed for 4 days, keeps its old type meanwhile, then reopens as the new type. The message says so.
+- [ ] Trying to upgrade a road already being rebuilt says so. Demolishing it during the works cancels the upgrade.
+- [ ] Save and load during the works: the road is still closed and finishes as the new type.
+- [ ] Buildings that grew back beside the road during the works are removed when it changes type, if the wider road needs the space.
+
 ## Other
 
 - [ ] Undo and redo are arrow icons in the toolbar and still work (Ctrl+Z, Ctrl+Y), also after laying pipes and cables.
