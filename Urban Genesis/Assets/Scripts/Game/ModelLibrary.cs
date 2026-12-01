@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UrbanGenesis.Simulation;
+using UrbanGenesis.Simulation.Traffic;
 
 namespace UrbanGenesis.Game
 {
@@ -17,25 +18,83 @@ namespace UrbanGenesis.Game
             public string Fbx;        // Resources path of the FBX, without extension
             public string Child;      // name of the model object inside the FBX
             public string Textures;   // Resources folder with the MergedBake_Bake1_PBR_* textures
+            public string Diffuse;    // name of the colour texture in that folder
 
-            public Entry(string fbx, string child, string textures)
+            public Entry(string fbx, string child, string textures, string diffuse = "MergedBake_Bake1_PBR_Diffuse")
             {
                 Fbx = fbx;
                 Child = child;
                 Textures = textures;
+                Diffuse = diffuse;
             }
         }
 
         /// <summary>How much of the footprint the model fills (the rest is a small margin to the neighbours).</summary>
         private const float FootprintFill = 0.92f;
 
-        private const string Shops = "OBJECTS/Shops+Hospital+Police Station/";
+        private const string ShopsFbx = "OBJECTS/Shops+Hospital+Police Station/Shops+Hospital+Police Station";
+        private const string ShopsTex = "OBJECTS/Shops+Hospital+Police Station/Shops+Hospital+Police Station Textures/";
+        private const string HomesFbx = "OBJECTS/New buildings/new buildings";
+        private const string HomesTex = "OBJECTS/New buildings/new buildings Textures/";
+        private const string UtilityFbx = "OBJECTS/New Models/Plant,Tower,Pipe";
+        private const string UtilityTex = "OBJECTS/New Models/New models texture/";
+        private const string FirstFbx = "OBJECTS/First buildings+Cars/Assets_1";
+        private const string FirstTex = "OBJECTS/First buildings+Cars/Material_1/";
+        private const string FirstDiffuse = "MergedBake_Bake1_PBR_Diffuse copy";
+        private const string CarsFbx = "OBJECTS/new cars/new cars";
+        private const string CarsTex = "OBJECTS/new cars/New Cars Textures/";
 
-        private static readonly Dictionary<BuildingShape, Entry> Entries = new Dictionary<BuildingShape, Entry>
+        // Models face the "wrong" way round when imported (their front is local +Z), buildings need it toward the road.
+        private const float BuildingYaw = 180f;
+
+        private static Entry Shop(int n) { return new Entry(ShopsFbx, "Shop " + n, ShopsTex); }
+        private static Entry Home(string n) { return new Entry(HomesFbx, n, HomesTex); }
+        private static Entry Factory(int n) { return new Entry(HomesFbx, "factory " + n, HomesTex); }
+        private static Entry HighRise(string n) { return new Entry(FirstFbx, n, FirstTex, FirstDiffuse); }
+
+        // Several entries for one shape: the building's id picks one, so neighbours differ. Buildings repeat; that is all the art we have.
+        private static readonly Dictionary<BuildingShape, Entry[]> Entries = new Dictionary<BuildingShape, Entry[]>
         {
-            { BuildingShape.Hospital, new Entry(Shops + "Shops+Hospital+Police Station", "Hospital", Shops + "Shops+Hospital+Police Station Textures/") },
-            { BuildingShape.PoliceStation, new Entry(Shops + "Shops+Hospital+Police Station", "Police Station", Shops + "Shops+Hospital+Police Station Textures/") },
-            { BuildingShape.FireStation, new Entry("OBJECTS/Fire Station/Fire Station", "Fire Station", "OBJECTS/Fire Station/Fire Station Textures/") },
+            { BuildingShape.Hospital, new[] { new Entry(ShopsFbx, "Hospital", ShopsTex) } },
+            { BuildingShape.PoliceStation, new[] { new Entry(ShopsFbx, "Police Station", ShopsTex) } },
+            { BuildingShape.FireStation, new[] { new Entry("OBJECTS/Fire Station/Fire Station", "Fire Station", "OBJECTS/Fire Station/Fire Station Textures/") } },
+            { BuildingShape.PowerPlant, new[] { new Entry(UtilityFbx, "Power Plant", UtilityTex) } },
+            { BuildingShape.WaterTower, new[] { new Entry(UtilityFbx, "Water Tower", UtilityTex) } },
+            { BuildingShape.SewageOutlet, new[] { new Entry(UtilityFbx, "Sewage pipe", UtilityTex) } },
+
+            { BuildingShape.Cottage, new[] { Home("1"), Home("2") } },
+            { BuildingShape.Bungalow, new[] { Home("2"), Home("1") } },
+            { BuildingShape.Chalet, new[] { Home("1") } },
+            { BuildingShape.Villa, new[] { Home("2") } },
+            { BuildingShape.Farmhouse, new[] { Home("2"), Home("1") } },
+            { BuildingShape.RowHouses, new[] { Home("2"), Home("1") } },
+            { BuildingShape.FourPlex, new[] { Home("1"), Home("2") } },
+
+            { BuildingShape.Shop, new[] { Shop(1), Shop(2), Shop(3) } },
+            { BuildingShape.OfficeSlab, new[] { Shop(2), Shop(3) } },
+            { BuildingShape.Tower, new[] { Shop(2), Shop(3) } },
+            { BuildingShape.PodiumTower, new[] { Shop(3), Shop(2) } },
+            { BuildingShape.Mall, new[] { Shop(3), Shop(1) } },
+
+            { BuildingShape.Shed, new[] { Factory(2) } },
+            { BuildingShape.Warehouse, new[] { Factory(1) } },
+            { BuildingShape.Factory, new[] { Factory(1), Factory(2) } },
+            { BuildingShape.SiloYard, new[] { Factory(2), Factory(1) } },
+
+            { BuildingShape.ApartmentBlock, new[] { HighRise("Cube.002"), HighRise("Cube") } },
+            { BuildingShape.HighRise, new[] { HighRise("Cube.003"), HighRise("Cube.002"), HighRise("Cube") } },
+        };
+
+        private static readonly Dictionary<VehicleType, Entry[]> VehicleEntries = new Dictionary<VehicleType, Entry[]>
+        {
+            { VehicleType.Car, new[]
+                {
+                    new Entry(CarsFbx, "sedan", CarsTex),
+                    new Entry(FirstFbx, "1_20 - Default_0.001", FirstTex, FirstDiffuse),
+                    new Entry(FirstFbx, "2_Textures Body _0.001", FirstTex, FirstDiffuse),
+                    new Entry(FirstFbx, "Body_Textures Body 1_0.001", FirstTex, FirstDiffuse),
+                } },
+            { VehicleType.ShortTruck, new[] { new Entry(CarsFbx, "small truck", CarsTex), new Entry(CarsFbx, "big van", CarsTex) } },
         };
 
         private static readonly Dictionary<string, GameObject> Prototypes = new Dictionary<string, GameObject>();
@@ -50,9 +109,37 @@ namespace UrbanGenesis.Game
         /// <summary>Adds the model of the building as a child of <paramref name="root"/> (the building's centre, turned along its front), or returns null.</summary>
         public static GameObject TryCreate(Building building, Transform root)
         {
-            Entry entry;
-            if (!Entries.TryGetValue(building.Shape, out entry)) { return null; }
+            Entry[] choices;
+            if (!Entries.TryGetValue(building.Shape, out choices)) { return null; }
+            Entry entry = choices[Pick(building.Id, choices.Length)];
+            GameObject holder = Place(entry, root);
+            if (holder == null) { return null; }
 
+            Fit(holder.transform, (float)building.Width * CityMetrics.CellSize, (float)building.Depth * CityMetrics.CellSize, BuildingYaw);
+            return holder;
+        }
+
+        /// <summary>Adds the model of a vehicle (front along +Z, as long as the vehicle) below <paramref name="root"/>, or returns null.</summary>
+        public static GameObject TryCreateVehicle(Vehicle vehicle, Transform root)
+        {
+            Entry[] choices;
+            if (!VehicleEntries.TryGetValue(vehicle.Type, out choices)) { return null; }
+            Entry entry = choices[Pick(vehicle.Variant, choices.Length)];
+            GameObject holder = Place(entry, root);
+            if (holder == null) { return null; }
+
+            Fit(holder.transform, 3f, (float)vehicle.Length, 0f);
+            return holder;
+        }
+
+        private static int Pick(int number, int count)
+        {
+            return ((number % count) + count) % count;
+        }
+
+        // The model below a new holder object, textured; null when the FBX, the model or its texture is missing.
+        private static GameObject Place(Entry entry, Transform root)
+        {
             GameObject prototype = GetPrototype(entry);
             Material material = GetMaterial(entry);
             if (prototype == null || material == null) { return null; }
@@ -74,19 +161,15 @@ namespace UrbanGenesis.Game
                 UnityEngine.Object.Destroy(c);
             }
 
-            Fit(holder.transform, (float)building.Width * CityMetrics.CellSize, (float)building.Depth * CityMetrics.CellSize);
             return holder;
         }
 
-        // Scales and places the model: long side along the long side of the footprint, centred, standing on the ground.
-        private static void Fit(Transform holder, float targetX, float targetZ)
+        // Scales the model (same scale on every axis) to fit inside the footprint, centres it and puts it on the ground.
+        private static void Fit(Transform holder, float targetX, float targetZ, float yaw)
         {
+            // The turn is fixed per kind of object (never "whatever fits"), so every model faces the same way.
+            holder.localRotation = Quaternion.Euler(0f, yaw, 0f);
             Bounds box = MeasureIn(holder);
-            if ((box.size.x > box.size.z) != (targetX > targetZ))
-            {
-                holder.localRotation = Quaternion.Euler(0f, 90f, 0f);
-                box = MeasureIn(holder);
-            }
 
             float scale = Mathf.Min(targetX * FootprintFill / Mathf.Max(0.001f, box.size.x), targetZ * FootprintFill / Mathf.Max(0.001f, box.size.z));
             holder.localScale = new Vector3(scale, scale, scale);
@@ -157,9 +240,10 @@ namespace UrbanGenesis.Game
         private static Material GetMaterial(Entry entry)
         {
             Material material;
-            if (Materials.TryGetValue(entry.Textures, out material)) { return material; }
+            string key = entry.Textures + entry.Diffuse;
+            if (Materials.TryGetValue(key, out material)) { return material; }
 
-            Texture2D diffuse = Resources.Load<Texture2D>(entry.Textures + "MergedBake_Bake1_PBR_Diffuse");
+            Texture2D diffuse = Resources.Load<Texture2D>(entry.Textures + entry.Diffuse);
             if (diffuse == null)
             {
                 Report(entry.Textures, "Texture not found in Resources/" + entry.Textures + ". Using the block model.");
@@ -184,7 +268,7 @@ namespace UrbanGenesis.Game
                 if (material.HasProperty("_Metallic")) { material.SetFloat("_Metallic", 0f); }
             }
 
-            Materials[entry.Textures] = material;
+            Materials[key] = material;
             return material;
         }
 

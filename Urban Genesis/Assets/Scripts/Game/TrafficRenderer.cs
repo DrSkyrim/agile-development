@@ -160,6 +160,11 @@ namespace UrbanGenesis.Game
                 return root;
             }
 
+            if (ModelLibrary.TryCreateVehicle(v, root) != null)
+            {
+                return root;
+            }
+
             if (v.Type == VehicleType.Car)
             {
                 Part(root, "Body", 0f, 0.65f, 0f, 1.8f, 0.7f, 4.4f, carColors[0]);
