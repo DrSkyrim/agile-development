@@ -33,3 +33,8 @@ School (still a block model), ambulance/police car/fire truck/school bus, long a
 
 ## How models are used
 `Game/ModelLibrary.cs` maps a `BuildingShape` to an FBX child name and its texture folder (all under Resources). Each model is scaled uniformly to 92% of the building footprint, turned so its long side follows the footprint's long side, centred and put on the ground. If a model or texture is missing, the old block model is used and a warning is logged. To add a model: add a line to `Entries`.
+
+## Ground texture (optional)
+Put a seamless grass/ground picture at `Assets/Resources/Textures/Ground.png` (or .jpg, tileable, e.g. 1024x1024). The game uses it for the ground automatically (one repeat covers 24 m, change `CustomGroundTileMetres` in CityRenderer to resize). Without it the plain green grid is used.
+## Road model
+`Plane.004` in Assets_1 is a flat 200x200 plane whose texture is a plain grey tile with edge lines (region of the Material_1 diffuse map). Roads are drawn by code with lane markings, so it is not used.

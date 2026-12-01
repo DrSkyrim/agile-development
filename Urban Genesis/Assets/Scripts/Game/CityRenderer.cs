@@ -380,6 +380,9 @@ namespace UrbanGenesis.Game
 
         // ------------------------------------------------------------ ground
 
+        /// <summary>How many metres one repeat of a custom ground texture covers.</summary>
+        private const float CustomGroundTileMetres = 24f;
+
         private void BuildGround()
         {
             const int size = 64;
@@ -401,8 +404,18 @@ namespace UrbanGenesis.Game
             texture.SetPixels32(0, 0, size, size, pixels);
             texture.Apply(true, false);
 
+            // A seamless ground picture dropped in as Assets/Resources/Textures/Ground.(png|jpg) replaces the grid.
+            Texture2D custom = Resources.Load<Texture2D>("Textures/Ground");
+            if (custom != null)
+            {
+                custom.wrapMode = TextureWrapMode.Repeat;
+                custom.filterMode = FilterMode.Trilinear;
+                custom.anisoLevel = 8;
+                texture = custom;
+            }
+
             float half = (float)(sim.Roads.WorldBounds.MaxX);
-            float uv = half * 2f / GroundTileMetres;
+            float uv = half * 2f / (custom != null ? CustomGroundTileMetres : GroundTileMetres);
 
             var mesh = new Mesh();
             mesh.name = "City Ground";
