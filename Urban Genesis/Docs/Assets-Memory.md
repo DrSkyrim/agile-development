@@ -12,16 +12,19 @@ All under `Assets/Resources/OBJECTS/`. Every FBX is binary, one baked material +
 | `New buildings/new buildings.fbx` | `1`, `2` | Residential buildings | no |
 | | `factory 1`, `factory 2` | Industrial (factories) | no |
 | `Shops+Hospital+Police Station/...fbx` | `Shop 1`, `Shop 2`, `Shop 3` | Commercial (shops) | no |
-| | `Hospital`, `Police Station` | Civic buildings | no |
-| `Fire Station/Fire Station.fbx` | `Fire Station` | Civic building | no |
+| | `Hospital`, `Police Station` | Civic buildings | yes, branch `feature/sprint-6-assets` (`ModelLibrary`) |
+| `Fire Station/Fire Station.fbx` | `Fire Station` | Civic building | yes, branch `feature/sprint-6-assets` |
 | `New Models/Plant,Tower,Pipe.fbx` | `Power Plant ` (trailing space), `Water Tower`, `Sewage pipe` | Utilities (the pipe is probably the sewage outlet) | no |
 
 ## Not yet available
 School, ambulance/police car/fire truck/school bus, dense residential apartment blocks (only the three high-rises above), low-density houses beyond the two "New buildings", parks, transit, terrain, sound, day/night.
 
 ## To do when wiring in
-- Normal map textures are imported as Default (textureType 0): set them to Normal map.
+- Normal map textures: set to the Normal map type in their .meta files (done on `feature/sprint-6-assets`).
 - Check model scale and pivot (FBX units) against the game's building footprints and lot sizes.
 - Trailing spaces in some object names (`big van `, `Power Plant `): match them exactly or rename in Blender.
 - Stray files `.DS_Store` and `First buildings+Cars/__MACOSX` are committed; remove and ignore.
 - `Material_1/MergedBake_Bake1_PBR_Diffuse copy.png` is the texture of `Assets_1.fbx` (only a diffuse map).
+
+## How models are used
+`Game/ModelLibrary.cs` maps a `BuildingShape` to an FBX child name and its texture folder (all under Resources). Each model is scaled uniformly to 92% of the building footprint, turned so its long side follows the footprint's long side, centred and put on the ground. If a model or texture is missing, the old block model is used and a warning is logged. To add a model: add a line to `Entries`.

@@ -31,9 +31,13 @@ namespace UrbanGenesis.Game
             root.transform.position = CityMetrics.ToWorld(building.Center, 0f);
             root.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
 
-            foreach (BuildingPart part in BuildingDesigner.Design(building))
+            // Buildings with a real model use it; everything else (and any model that fails to load) is built from blocks.
+            if (ModelLibrary.TryCreate(building, root.transform) == null)
             {
-                AddPart(root.transform, building, part);
+                foreach (BuildingPart part in BuildingDesigner.Design(building))
+                {
+                    AddPart(root.transform, building, part);
+                }
             }
 
             return root;
