@@ -18,13 +18,13 @@ namespace UrbanGenesis.Simulation
         // (two to four people per home), so the population grows slowly.
         private static readonly BuildingTemplate[] Residential =
         {
-            new BuildingTemplate(BuildingShape.Cottage,   ZoneType.Residential, 2, 2, 1, 2, 5.0, 3),
+            new BuildingTemplate(BuildingShape.Cottage,   ZoneType.Residential, 2, 2, 1, 2, 5.0, 1),
             new BuildingTemplate(BuildingShape.Bungalow,  ZoneType.Residential, 1, 1, 1, 1, 2.0, 1),
-            new BuildingTemplate(BuildingShape.Chalet,    ZoneType.Residential, 2, 2, 1, 2, 2.0, 3),
-            new BuildingTemplate(BuildingShape.Villa,     ZoneType.Residential, 3, 3, 2, 2, 1.0, 6),
-            new BuildingTemplate(BuildingShape.Farmhouse, ZoneType.Residential, 2, 2, 1, 2, 1.5, 3),
-            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 2, 2, 1, 2, 3.0, 4),
-            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 3, 3, 1, 2, 1.0, 8),
+            new BuildingTemplate(BuildingShape.Chalet,    ZoneType.Residential, 2, 2, 1, 2, 2.0, 1),
+            new BuildingTemplate(BuildingShape.Villa,     ZoneType.Residential, 3, 3, 2, 2, 1.0, 2),
+            new BuildingTemplate(BuildingShape.Farmhouse, ZoneType.Residential, 2, 2, 1, 2, 1.5, 1),
+            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 2, 2, 1, 2, 3.0, 2),
+            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 3, 3, 1, 2, 1.0, 4),
             new BuildingTemplate(BuildingShape.FourPlex,  ZoneType.Residential, 2, 2, 2, 2, 1.5, 4)
         };
 

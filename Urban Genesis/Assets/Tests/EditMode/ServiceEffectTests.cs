@@ -67,8 +67,13 @@ namespace UrbanGenesis.Tests
             double expected = (city.Treasury.RoadCost(east.Length, east.Type) + city.Treasury.UtilityCost(east.Length, UtilityKind.Power)) * 0.5;
             Assert.AreEqual(expected, city.Treasury.RoadRefund(east), 0.01);
 
-            double before = city.Treasury.Balance;
             Vec2 middle = east.Curve.PointAtLength(east.Length * 0.5);
+            double closedBefore = city.Treasury.Balance;
+            city.Bulldoze(middle, 5, true);
+            Assert.AreEqual(closedBefore, city.Treasury.Balance, 0.01, "a road under roadworks cannot be demolished");
+            Assert.IsNotNull(city.Roads.GetSegment(east.Id));
+            for (int i = 0; i < (CitySimulation.UtilityWorkDays + 1) * GameTime.TicksPerDay; i++) { city.Step(); }
+            double before = city.Treasury.Balance;
             city.Bulldoze(middle, 5, true);
             Assert.AreEqual(before + expected, city.Treasury.Balance, 0.01);
         }

@@ -18,26 +18,26 @@ namespace UrbanGenesis.Simulation.Traffic
         {
             switch (type)
             {
-                case VehicleType.Car: return 4.4;
-                case VehicleType.ShortTruck: return 7.5;
-                case VehicleType.Ambulance: return 5.6;
-                case VehicleType.PoliceCar: return 4.6;
-                case VehicleType.FireTruck: return 9.5;
-                case VehicleType.SchoolBus: return 10.5;
+                case VehicleType.Car: return 5.3;
+                case VehicleType.ShortTruck: return 8.6;
+                case VehicleType.Ambulance: return 6.7;
+                case VehicleType.PoliceCar: return 5.5;
+                case VehicleType.FireTruck: return 10.9;
+                case VehicleType.SchoolBus: return 12.0;
                 default: return 16.5;
             }
         }
 
         public static double Width(VehicleType type)
         {
-            return type == VehicleType.Car || type == VehicleType.PoliceCar ? 1.8 : 2.4;
+            return type == VehicleType.Car || type == VehicleType.PoliceCar ? 2.1 : 2.6;
         }
 
         public static double Height(VehicleType type)
         {
             switch (type)
             {
-                case VehicleType.Car: case VehicleType.PoliceCar: return 1.5;
+                case VehicleType.Car: case VehicleType.PoliceCar: return 1.8;
                 case VehicleType.Ambulance: return 2.4;
                 case VehicleType.FireTruck: return 3.3;
                 case VehicleType.SchoolBus: return 3.0;

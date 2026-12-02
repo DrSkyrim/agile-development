@@ -40,9 +40,9 @@ namespace UrbanGenesis.Simulation
         public double ShoppingPerResident = 1.0;
 
         /// <summary>Longest trip (route cost in metres) each kind of trip will make. Further away counts as unreachable.</summary>
-        public double MaxWorkDistance = 2500.0;
-        public double MaxGoodsDistance = 6000.0;
-        public double MaxShoppingDistance = 1500.0;
+        public double MaxWorkDistance = 5000.0;
+        public double MaxGoodsDistance = 9000.0;
+        public double MaxShoppingDistance = 3000.0;
 
         /// <summary>How many slices supply and demand are matched in (see CityEconomy). More is fairer and a little slower.</summary>
         public int MatchingRounds = 10;

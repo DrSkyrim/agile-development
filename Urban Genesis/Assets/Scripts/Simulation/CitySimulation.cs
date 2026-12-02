@@ -760,7 +760,7 @@ namespace UrbanGenesis.Simulation
             {
                 double length;
                 RoadSegment segment = Roads.FindSegmentNear(center, RoadSpecs.MaxHalfWidth, out length);
-                if (segment != null && (segment.IsOutsideConnection))
+                if (segment != null && (segment.IsOutsideConnection || segment.IsClosed))
                 {
                     segment = null;
                 }

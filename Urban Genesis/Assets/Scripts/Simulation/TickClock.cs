@@ -8,7 +8,7 @@ namespace UrbanGenesis.Simulation
     /// </summary>
     public sealed class TickClock
     {
-        private static readonly double[] SpeedMultipliers = { 0.0, 1.0, 2.0, 3.0 };
+        private static readonly double[] SpeedMultipliers = { 0.0, 1.0, 3.0, 8.0 };
 
         private double accumulator;
         private int speedBeforePause = 1;

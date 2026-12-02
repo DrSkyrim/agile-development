@@ -102,6 +102,7 @@ namespace UrbanGenesis.Game
 
             pauseMenu = CreateChild<PauseMenu>("Pause Menu");
             pauseMenu.Init(this, tools);
+            pauseMenu.EscapeHandler = hud.CloseOpenPanel;
             hud.MenuRequested += pauseMenu.Open;
             hud.MainMenuRequested += pauseMenu.OpenLeaveConfirm;
             hud.SettingsRequested += pauseMenu.OpenSettings;

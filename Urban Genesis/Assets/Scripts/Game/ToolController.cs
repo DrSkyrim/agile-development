@@ -1210,6 +1210,12 @@ namespace UrbanGenesis.Game
                 {
                     double roadAlong;
                     RoadSegment roadUnder = bulldoze ? sim.Roads.FindSegmentNear(p, RoadSpecs.MaxHalfWidth, out roadAlong) : null;
+                    if (roadUnder != null && roadUnder.IsClosed && roadUnder.Curve.DistanceTo(p) <= roadUnder.HalfWidth + 1.0)
+                    {
+                        ShowResult("A closed road cannot be demolished. Wait until it reopens.");
+                        return;
+                    }
+
                     if (roadUnder != null && roadUnder.Curve.DistanceTo(p) <= roadUnder.HalfWidth + 1.0
                         && !Confirmed("road" + roadUnder.Id, "This removes the road and everything built beside it (half the price comes back)."))
                     {

@@ -735,6 +735,19 @@ namespace UrbanGenesis.Game
         private Label bellBadgeLabel;
         private int unreadNotices;
 
+        /// <summary>Closes the notification log or the help panel if one is open (Esc). Returns true when something was closed.</summary>
+        public bool CloseOpenPanel()
+        {
+            if (LogOpen) { ToggleLog(); return true; }
+            if (helpPanel != null && helpPanel.resolvedStyle.display != DisplayStyle.None)
+            {
+                helpPanel.style.display = DisplayStyle.None;
+                return true;
+            }
+
+            return false;
+        }
+
         private bool LogOpen { get { return logPanel != null && logPanel.resolvedStyle.display != DisplayStyle.None; } }
 
         /// <summary>Remembers a message (for the notification log) so it can be read again after its banner is gone.</summary>

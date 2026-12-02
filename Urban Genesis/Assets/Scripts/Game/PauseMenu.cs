@@ -21,6 +21,9 @@ namespace UrbanGenesis.Game
 
         public bool IsOpen { get { return game != null && game.MenuOpen; } }
 
+        /// <summary>Asked first when Esc is pressed with the menu closed; returns true if it used the key (closing a panel).</summary>
+        public System.Func<bool> EscapeHandler;
+
         public void Init(CityGame cityGame, ToolController toolController)
         {
             game = cityGame;
@@ -114,7 +117,7 @@ namespace UrbanGenesis.Game
             {
                 Close();
             }
-            else if (tools == null || tools.EscapeUsedFrame != Time.frameCount)
+            else if ((tools == null || tools.EscapeUsedFrame != Time.frameCount) && !(EscapeHandler != null && EscapeHandler()))
             {
                 Open();
             }

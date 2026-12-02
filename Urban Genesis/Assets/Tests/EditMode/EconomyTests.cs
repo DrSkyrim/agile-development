@@ -217,6 +217,8 @@ namespace UrbanGenesis.Tests
         {
             List<RoadSegment> chain;
             CitySimulation city = HomesAndFactories(out chain);
+            city.Economy.Parameters.MaxWorkDistance = 2500.0;
+            city.Economy.Update();
             double before = city.Economy.Snapshot.Employed;
             Assert.IsTrue(before > 0);
 

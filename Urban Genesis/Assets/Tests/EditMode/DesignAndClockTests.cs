@@ -27,12 +27,12 @@ namespace UrbanGenesis.Tests
         }
 
         [Test]
-        public void Advance_AtDoubleSpeed_ReturnsTwiceAsManyTicks()
+        public void Advance_AtFastSpeed_ReturnsAsManyTicksAsTheMultiplierSays()
         {
             var clock = new TickClock(0.5, 10);
             clock.SetSpeedLevel(2);
 
-            Assert.AreEqual(4, clock.Advance(1.0));
+            Assert.AreEqual((int)(clock.SpeedMultiplier / 0.5), clock.Advance(1.0));
         }
 
         [Test]
