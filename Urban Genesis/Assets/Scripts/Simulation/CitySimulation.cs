@@ -422,8 +422,7 @@ namespace UrbanGenesis.Simulation
         public OutsideConnection CreateOutsideConnection(Random random)
         {
             double half = Roads.WorldBounds.MaxX;
-            double edgeInset = RoadNetwork.LotSize * 5.0 + 20.0;
-            double reach = half - edgeInset;
+            double reach = half + 120.0; // the highway starts beyond the edge of the map and runs in from outside
 
             for (int attempt = 0; attempt < 80; attempt++)
             {
@@ -448,7 +447,9 @@ namespace UrbanGenesis.Simulation
                 double sag = (random.NextDouble() * 2.0 - 1.0) * length * 0.08;
                 Vec2 control = (edge + end) * 0.5 + normal * (2.0 * sag);
 
+                Roads.AllowOffMap = true;
                 RoadPlan plan = Roads.Plan(edge, control, end, RoadType.Highway);
+                Roads.AllowOffMap = false;
                 if (!plan.IsValid)
                 {
                     continue;

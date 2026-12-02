@@ -379,6 +379,12 @@ namespace UrbanGenesis.Simulation
         /// <summary>Set by the simulation: returns true for ground where no road may go (the river and its banks).</summary>
         public Func<Vec2, bool> IsBlocked { get; set; }
 
+        /// <summary>Only while the highway to the outside world is built: it may run off the edge of the map.</summary>
+        internal bool AllowOffMap { get; set; }
+
+        /// <summary>How far along the highway from its map-edge end new roads may not join it (it is the road to the outside world, not a street).</summary>
+        public const double HighwayNoJoinLength = 150.0;
+
         public RoadPlan Plan(Vec2 start, Vec2? control, Vec2 end, RoadType type = RoadType.Street)
         {
             RoadAnchor a;
@@ -420,7 +426,7 @@ namespace UrbanGenesis.Simulation
             }
 
             Aabb inner = bounds.Expanded(-LotSize * 5.0);
-            for (int i = 0; i < samples.Count; i++)
+            for (int i = 0; !AllowOffMap && i < samples.Count; i++)
             {
                 if (!inner.Contains(samples[i]))
                 {
@@ -450,6 +456,58 @@ namespace UrbanGenesis.Simulation
             return new RoadPlan { IsValid = true, Error = string.Empty, Curve = curve, Type = type, Start = a, End = b, Crossings = crossings };
         }
 
+        /// <summary>
+        /// A control point that makes a smooth curve between two spots that are both on existing roads (a junction or the
+        /// side of a road): it leaves and arrives square to the roads (or straight on from a dead end). Null when either
+        /// end is open ground or the roads cannot be joined by one gentle curve; the caller then draws a straight road.
+        /// </summary>
+        public Vec2? AutoCurveControl(Vec2 start, Vec2 end, RoadType type)
+        {
+            RoadAnchor a, b;
+            string error;
+            if (!ResolveAnchor(start, type, out a, out error) || !ResolveAnchor(end, type, out b, out error)) { return null; }
+            Vec2? da = LeaveDirection(a, b.Position);
+            Vec2? db = LeaveDirection(b, a.Position);
+            if (!da.HasValue || !db.HasValue) { return null; }
+
+            // Where the two rays meet (start + t * da = end + s * db), both in front of their roads.
+            double cross = Vec2.Cross(da.Value, db.Value);
+            if (Math.Abs(cross) < 0.05) { return null; }
+            Vec2 delta = b.Position - a.Position;
+            double t = Vec2.Cross(delta, db.Value) / cross;
+            double s = Vec2.Cross(delta, da.Value) / cross;
+            if (t < MinPieceLength || s < MinPieceLength) { return null; }
+            return a.Position + da.Value * t;
+        }
+
+        // The direction a new road leaves an existing road in, or null if there is no natural one.
+        private Vec2? LeaveDirection(RoadAnchor anchor, Vec2 towards)
+        {
+            if (anchor.Kind == AnchorKind.Split)
+            {
+                RoadSegment s = segments[anchor.SegmentId];
+                Vec2 normal = s.Curve.TangentAtLength(anchor.SplitLength).PerpLeft;
+                return Vec2.Dot(normal, towards - anchor.Position) >= 0.0 ? normal : -normal;
+            }
+
+            if (anchor.Kind == AnchorKind.Node)
+            {
+                RoadNode node = nodes[anchor.NodeId];
+                if (node.Segments.Count != 1) { return null; }
+                RoadSegment s = node.Segments[0];
+                Vec2 along = s.A == node ? s.Curve.Tangent(0.0) : -s.Curve.Tangent(1.0);
+                return -along;
+            }
+
+            return null;
+        }
+
+        // The end of an outside highway at the edge of the map (only that highway touches it).
+        private static bool IsMapEdgeEndOfHighway(RoadNode node)
+        {
+            return node.Segments.Count == 1 && node.Segments[0].IsOutsideConnection && node.Segments[0].A == node;
+        }
+
         private static bool SameJunction(RoadAnchor a, RoadAnchor b)
         {
             if (a.Kind == AnchorKind.Node && b.Kind == AnchorKind.Node)
@@ -468,6 +526,12 @@ namespace UrbanGenesis.Simulation
             RoadNode node = FindNodeNear(p, NodeSnapRadius);
             if (node != null)
             {
+                if (IsMapEdgeEndOfHighway(node))
+                {
+                    error = "This end of the highway runs off the map: connect to the highway near the city instead.";
+                    return false;
+                }
+
                 anchor = new RoadAnchor { Kind = AnchorKind.Node, Position = node.Position, NodeId = node.Id };
                 return true;
             }
@@ -476,6 +540,12 @@ namespace UrbanGenesis.Simulation
             RoadSegment segment = FindSegmentNear(p, SegmentJoinRadius, out length);
             if (segment != null)
             {
+                if (segment.IsOutsideConnection && length < HighwayNoJoinLength)
+                {
+                    error = "This part of the highway runs off the map: connect to it nearer the city.";
+                    return false;
+                }
+
                 if (!RoadSpecs.CanJoinMidway(type, segment.Type))
                 {
                     if (!RoadSpecs.AllowsJunctionsAlong(type))

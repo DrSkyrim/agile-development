@@ -924,7 +924,12 @@ namespace UrbanGenesis.Game
             {
                 if (pressed)
                 {
-                    if (roadStage == 1)
+                    if (roadStage == 1 && AutoCurve(p).HasValue && PlanCurrent(p).IsValid)
+                    {
+                        BuildRoad(p);
+                        return;
+                    }
+                    else if (roadStage == 1)
                     {
                         roadBend = p;
                         roadStage = 2;
@@ -979,7 +984,23 @@ namespace UrbanGenesis.Game
                 return sim.PlanRoad(roadStart, RoadNetwork.ControlThrough(roadStart, roadBend, end), end, RoadType);
             }
 
+            Vec2? auto = AutoCurve(end);
+            if (auto.HasValue)
+            {
+                return sim.PlanRoad(roadStart, auto, end, RoadType);
+            }
+
             return sim.PlanRoad(roadStart, null, end, RoadType);
+        }
+
+        // Curved roads between two existing roads need no bend point: they curve themselves (hold Ctrl to bend by hand).
+        private Vec2? AutoCurve(Vec2 end)
+        {
+            Keyboard keyboard = Keyboard.current;
+            bool manual = keyboard != null && (keyboard.leftCtrlKey.isPressed || keyboard.rightCtrlKey.isPressed);
+            if (RoadMode != RoadMode.Curved || roadStage != 1 || manual) { return null; }
+            Vec2? control = sim.Roads.AutoCurveControl(roadStart, end, RoadType);
+            return control;
         }
 
         private void BuildRoad(Vec2 end)
@@ -1125,7 +1146,11 @@ namespace UrbanGenesis.Game
                 text += " (joins the road network)";
             }
 
-            if (RoadMode == RoadMode.Curved && roadStage == 1)
+            if (RoadMode == RoadMode.Curved && roadStage == 1 && AutoCurve(plan.End.Position).HasValue)
+            {
+                text += "  -  curves itself between the two roads: click to build (hold Ctrl to bend it by hand)";
+            }
+            else if (RoadMode == RoadMode.Curved && roadStage == 1)
             {
                 text += "  -  click a point for it to bend through";
             }

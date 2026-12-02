@@ -193,6 +193,25 @@ namespace UrbanGenesis.Tests
         }
 
         [Test]
+        public void ACurveBetweenTwoRoadsCurvesItselfAndJoinsBothSquare()
+        {
+            var city = new CitySimulation(2);
+            city.PlaceRoad(city.PlanRoad(new Vec2(-600, 0), null, new Vec2(0, 0)));
+            city.PlaceRoad(city.PlanRoad(new Vec2(0, 0), null, new Vec2(300, 0)));
+            city.PlaceRoad(city.PlanRoad(new Vec2(400, -300), null, new Vec2(400, 0)));
+            city.PlaceRoad(city.PlanRoad(new Vec2(400, 0), null, new Vec2(400, 300)));
+
+            Vec2? control = city.Roads.AutoCurveControl(new Vec2(-104, 0), new Vec2(400, 152), RoadType.Street);
+            Assert.IsTrue(control.HasValue);
+            Assert.AreEqual(-104.0, control.Value.X, 8.0, "leaves the horizontal road straight up");
+            Assert.IsTrue(control.Value.Y > 100.0);
+            RoadPlan plan = city.PlanRoad(new Vec2(-104, 0), control, new Vec2(400, 152));
+            Assert.IsTrue(plan.IsValid, plan.Error);
+
+            Assert.IsFalse(city.Roads.AutoCurveControl(new Vec2(-104, 0), new Vec2(900, 900), RoadType.Street).HasValue, "open ground at the end: no automatic curve");
+        }
+
+        [Test]
         public void OldSavesWithACableOnARoadGetFreeFormCablesAlongIt()
         {
             CitySimulation city = Town();

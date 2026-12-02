@@ -60,7 +60,7 @@ namespace UrbanGenesis.Tests
         }
 
         [Test]
-        public void TheOutsideConnection_IsAValidFreeHighwayInsideTheMap()
+        public void TheOutsideConnection_IsAValidFreeHighwayThatRunsOffTheMap()
         {
             for (int seed = 0; seed < 25; seed++)
             {
@@ -71,9 +71,26 @@ namespace UrbanGenesis.Tests
                 Assert.AreEqual(RoadType.Highway, oc.Segment.Type);
                 Assert.IsTrue(oc.Segment.IsOutsideConnection);
                 Assert.AreEqual(1000.0, city.Treasury.Balance, 0.0001);
-                Assert.IsTrue(city.Roads.WorldBounds.Contains(oc.EdgeNode.Position));
+                Assert.IsFalse(city.Roads.WorldBounds.Contains(oc.EdgeNode.Position), "the highway starts outside the map");
                 Assert.Less(oc.CityNode.Position.Length, 500.0);
             }
+        }
+
+        [Test]
+        public void StreetsCannotJoinTheMapEdgeEndOfTheHighway_ButCanJoinItNearTheCity()
+        {
+            var city = new CitySimulation(1);
+            var oc = city.CreateOutsideConnection(new System.Random(5));
+            Assert.IsNotNull(oc);
+
+            Vec2 edge = oc.EdgeNode.Position;
+            Vec2 inward = (oc.CityNode.Position - edge).Normalized;
+            StringAssert.Contains("map", city.PlanRoad(edge + inward * 3.0, null, edge + inward * 3.0 + inward.PerpLeft * 200.0).Error);
+
+            // Near the city end the highway can still be joined (at its end node).
+            Vec2 cityEnd = oc.CityNode.Position;
+            RoadPlan plan = city.PlanRoad(cityEnd, null, cityEnd + inward.PerpLeft * 200.0);
+            Assert.IsTrue(plan.IsValid, plan.Error);
         }
 
         [Test]
