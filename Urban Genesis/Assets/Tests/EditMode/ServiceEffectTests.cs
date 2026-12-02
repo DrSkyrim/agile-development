@@ -19,7 +19,7 @@ namespace UrbanGenesis.Tests
             city.PlaceRoad(city.PlanRoad(new Vec2(0, 0), null, new Vec2(300, 0), RoadType.Street));
             city.FillZone(new Vec2(-150, 12), ZoneType.Residential);
             city.FillZone(new Vec2(150, 12), ZoneType.Residential);
-            city.PaintZone(new Vec2(200, -12), 50, ZoneType.Industrial);
+            city.PaintZone(new Vec2(200, -12), 35, ZoneType.Industrial);
             for (int i = 0; i < 300; i++) { city.Step(); }
             return city;
         }

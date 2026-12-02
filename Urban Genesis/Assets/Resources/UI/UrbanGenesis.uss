@@ -236,3 +236,25 @@
     border-bottom-width: 1px;
     border-bottom-color: rgba(255, 255, 255, 0.08);
 }
+
+/* Missing-service icons over buildings */
+.ug-service-marker {
+    position: absolute;
+    flex-direction: row;
+}
+
+.ug-service {
+    width: 20px;
+    height: 20px;
+    margin-right: 0px;
+    border-radius: 10px;
+    border-width: 1px;
+    border-color: rgba(255, 255, 255, 0.85);
+    align-items: center;
+    justify-content: center;
+}
+
+.ug-service .ug-icon { -unity-background-image-tint-color: rgb(255, 255, 255); }
+.ug-service--power { background-color: rgb(214, 150, 20); }
+.ug-service--water { background-color: rgb(46, 128, 214); }
+.ug-service--sewage { background-color: rgb(140, 98, 56); }

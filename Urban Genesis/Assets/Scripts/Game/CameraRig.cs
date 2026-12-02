@@ -26,6 +26,9 @@ namespace UrbanGenesis.Game
         private float yaw;
         private float pitch = 55f;
         private float distance = 260f;
+
+        /// <summary>How far the camera is from what it looks at, in metres.</summary>
+        public float Distance { get { return distance; } }
         private float targetDistance = 260f;
         private float halfExtent;
 

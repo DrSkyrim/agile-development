@@ -58,15 +58,15 @@ namespace UrbanGenesis.Simulation
         private readonly Dictionary<BuildingShape, EconomyProfile> profiles = new Dictionary<BuildingShape, EconomyProfile>
         {
             //                                                       jobs service goodsIn goodsOut
-            { BuildingShape.Shop,        new EconomyProfile(1.5,  8.0,  4.0, 0.0) },
-            { BuildingShape.Mall,        new EconomyProfile(1.5,  6.0,  4.0, 0.0) },
-            { BuildingShape.OfficeSlab,  new EconomyProfile(1.0,  0.3,  0.2, 0.0) },
-            { BuildingShape.Tower,       new EconomyProfile(1.0,  0.3,  0.2, 0.0) },
-            { BuildingShape.PodiumTower, new EconomyProfile(1.0,  0.5,  0.3, 0.0) },
-            { BuildingShape.Shed,        new EconomyProfile(1.5,  0.0,  0.0, 3.0) },
-            { BuildingShape.Warehouse,   new EconomyProfile(0.8,  0.0,  0.0, 2.0) },
-            { BuildingShape.Factory,     new EconomyProfile(1.5,  0.0,  0.0, 8.0) },
-            { BuildingShape.SiloYard,    new EconomyProfile(1.0,  0.0,  0.0, 3.0) }
+            { BuildingShape.Shop,        new EconomyProfile(2.0,  8.0,  4.0, 0.0) },
+            { BuildingShape.Mall,        new EconomyProfile(0.8,  6.0,  4.0, 0.0) },
+            { BuildingShape.OfficeSlab,  new EconomyProfile(0.6,  0.3,  0.2, 0.0) },
+            { BuildingShape.Tower,       new EconomyProfile(1.5,  0.3,  0.2, 0.0) },
+            { BuildingShape.PodiumTower, new EconomyProfile(0.4,  0.5,  0.3, 0.0) },
+            { BuildingShape.Shed,        new EconomyProfile(2.0,  0.0,  0.0, 3.0) },
+            { BuildingShape.Warehouse,   new EconomyProfile(1.5,  0.0,  0.0, 2.0) },
+            { BuildingShape.Factory,     new EconomyProfile(3.0,  0.0,  0.0, 8.0) },
+            { BuildingShape.SiloYard,    new EconomyProfile(1.5,  0.0,  0.0, 3.0) }
         };
 
         public EconomyProfile ProfileOf(BuildingShape shape)
