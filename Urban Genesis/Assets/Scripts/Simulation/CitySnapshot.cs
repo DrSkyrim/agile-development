@@ -44,6 +44,9 @@ namespace UrbanGenesis.Simulation
         /// <summary>Water pipes as ax, ay, bx, by, ax, ay, ...</summary>
         public List<double> Pipes = new List<double>();
 
+        /// <summary>For each pipe in Pipes: 0 = water pipe, 1 = power cable (missing in old saves: all water).</summary>
+        public List<int> PipeKinds = new List<int>();
+
         public int NextNodeId;
         public int NextSegmentId;
         public int NextBuildingId;
@@ -84,6 +87,7 @@ namespace UrbanGenesis.Simulation
             public int Type;
             public float Open = 1f;
             public bool Outside;
+            /// <summary>Only read from old saves, where a cable was a flag on a road; it becomes free-form cables along the road.</summary>
             public bool Power;
         }
 

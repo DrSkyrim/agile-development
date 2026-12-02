@@ -119,7 +119,7 @@ namespace UrbanGenesis.Tests
         }
 
         [Test]
-        public void CablesCloseTheRoadForDaysAndCarryPowerFromThePlant()
+        public void FreeFormCablesCloseTheRoadsTheyCrossAndCarryPowerFromThePlant()
         {
             CitySimulation city = Town();
             city.RequireUtilities = true;
@@ -127,18 +127,21 @@ namespace UrbanGenesis.Tests
             RoadSegment east = Pick(city, false);
             Vec2 onWest = west.Curve.PointAtLength(west.Length * 0.5) + new Vec2(0, 12);
 
-            Assert.IsNotNull(city.PlaceFacility(city.PlanFacility(BuildingShape.PowerPlant, onWest)));
+            Building plant = city.PlaceFacility(city.PlanFacility(BuildingShape.PowerPlant, onWest));
+            Assert.IsNotNull(plant);
             Assert.IsFalse(city.SegmentHasPower(west.Id), "no cable yet");
 
-            Assert.IsNull(city.LayUtility(west, UtilityKind.Power));
+            // A cable from the plant to the west road: it feeds that road only, and closes the road it crosses.
+            Assert.IsNull(city.LayPipe(plant.Center, new Vec2(-100, 0), UtilityKind.Power));
             Assert.IsTrue(west.IsClosed);
             Assert.IsTrue(city.HasRoadworks(west));
             Assert.IsTrue(city.SegmentHasPower(west.Id));
-            Assert.IsFalse(city.SegmentHasPower(east.Id), "the east road has no cable");
-            StringAssert.Contains("already", city.LayUtility(west, UtilityKind.Power));
+            Assert.IsFalse(city.SegmentHasPower(east.Id), "the cable does not reach the east road");
+            Assert.IsFalse(city.SegmentHasWater(west.Id), "a cable is not a water pipe");
 
-            Assert.IsNull(city.LayUtility(east, UtilityKind.Power));
-            Assert.IsTrue(city.SegmentHasPower(east.Id), "connected through the junction");
+            // A second cable starts on the first one's end (snaps) and runs over the east road.
+            Assert.IsNull(city.LayPipe(new Vec2(-101, 1), new Vec2(60, 0), UtilityKind.Power));
+            Assert.IsTrue(city.SegmentHasPower(east.Id), "joined cables carry power further");
 
             for (int i = 0; i < 3 * GameTime.TicksPerDay + 2; i++) { city.Step(); }
             Assert.IsFalse(west.IsClosed);
@@ -173,7 +176,9 @@ namespace UrbanGenesis.Tests
             RoadSegment west = Pick(city, true);
             Vec2 spot = west.Curve.PointAtLength(west.Length * 0.5) + new Vec2(0, 12);
             Assert.IsNotNull(city.PlaceFacility(city.PlanFacility(BuildingShape.PowerPlant, spot)));
-            city.LayUtility(west, UtilityKind.Power);
+            Building plant = null;
+            foreach (Building b in city.Buildings) { if (b.Shape == BuildingShape.PowerPlant) { plant = b; } }
+            Assert.IsNull(city.LayPipe(plant.Center, new Vec2(-100, 0), UtilityKind.Power));
 
             int skipped;
             CitySimulation again = CitySimulation.Restore(city.Capture(), out skipped);
@@ -181,9 +186,24 @@ namespace UrbanGenesis.Tests
             Assert.IsNotNull(again.River);
             Assert.AreEqual(city.River.Points.Count, again.River.Points.Count);
             Assert.IsTrue(again.HasFacility(BuildingShape.PowerPlant));
-            Assert.IsTrue(again.Roads.GetSegment(west.Id).HasPower);
+            Assert.AreEqual(1, again.PipeCount);
+            foreach (WaterPipe cable in again.Pipes) { Assert.AreEqual(UtilityKind.Power, cable.Kind); }
             Assert.IsTrue(again.HasRoadworks(again.Roads.GetSegment(west.Id)));
             Assert.IsTrue(again.SegmentHasPower(west.Id));
+        }
+
+        [Test]
+        public void OldSavesWithACableOnARoadGetFreeFormCablesAlongIt()
+        {
+            CitySimulation city = Town();
+            RoadSegment west = Pick(city, true);
+            CitySnapshot snapshot = city.Capture();
+            foreach (CitySnapshot.SegmentData d in snapshot.Segments) { if (d.Id == west.Id) { d.Power = true; } }
+
+            int skipped;
+            CitySimulation again = CitySimulation.Restore(snapshot, out skipped);
+            Assert.IsTrue(again.PipeCount >= 5, "a 300 m road becomes several cable pieces");
+            foreach (WaterPipe cable in again.Pipes) { Assert.AreEqual(UtilityKind.Power, cable.Kind); }
         }
 
         [Test]

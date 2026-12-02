@@ -187,15 +187,14 @@ namespace UrbanGenesis.Simulation
             }
         }
 
-        /// <summary>What demolishing a road gives back: its share of the road's price and of the power cable on it.</summary>
+        /// <summary>What demolishing a road gives back: its share of the road's price.</summary>
         public double RoadRefund(RoadSegment segment)
         {
             if (segment.IsOutsideConnection) { return 0.0; }
-            double paid = RoadCost(segment.Length, segment.Type) + (segment.HasPower ? UtilityCost(segment.Length, UtilityKind.Power) : 0.0);
-            return paid * RefundShare;
+            return RoadCost(segment.Length, segment.Type) * RefundShare;
         }
 
-        /// <summary>Gives back part of what a bulldozed road (and its cable) cost. The outside connection was free, so it refunds nothing.</summary>
+        /// <summary>Gives back part of what a bulldozed road cost. The outside connection was free, so it refunds nothing.</summary>
         internal void RefundRoad(RoadSegment segment)
         {
             Refund(RoadRefund(segment));

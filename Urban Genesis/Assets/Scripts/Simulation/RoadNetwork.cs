@@ -892,7 +892,6 @@ namespace UrbanGenesis.Simulation
             second.IsOutsideConnection = old.IsOutsideConnection;
             first.OpenFraction = old.OpenFraction;
             second.OpenFraction = old.OpenFraction;
-            first.HasPower = second.HasPower = old.HasPower;
             
 
             segments[first.Id] = first;

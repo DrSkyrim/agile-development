@@ -143,15 +143,16 @@ namespace UrbanGenesis.Tests
         {
             CitySimulation city = Town();
             RoadSegment east = East(city);
-            Assert.IsNotNull(city.PlaceFacility(city.PlanFacility(BuildingShape.PowerPlant, east.Curve.PointAtLength(east.Length * 0.5) + new Vec2(0, 12))));
+            Building plant = city.PlaceFacility(city.PlanFacility(BuildingShape.PowerPlant, east.Curve.PointAtLength(east.Length * 0.5) + new Vec2(0, 12)));
+            Assert.IsNotNull(plant);
 
             Assert.IsNull(city.LayPipe(new Vec2(100, -100), new Vec2(100, 100)));
             for (int i = 0; i < 2 * GameTime.TicksPerDay; i++) { city.Step(); }
             Assert.IsTrue(east.IsClosed);
 
-            UtilityPlan plan = city.PlanUtility(east, UtilityKind.Power);
+            PipePlan plan = city.PlanPipe(plant.Center, new Vec2(200, 0), UtilityKind.Power);
             Assert.IsTrue(plan.IsValid, plan.Error);
-            Assert.IsNull(city.LayUtility(east, UtilityKind.Power));
+            Assert.IsNull(city.LayPipe(plant.Center, new Vec2(200, 0), UtilityKind.Power));
 
             // The pipe alone would have reopened the road one day from now; the cable keeps it shut for three days from now.
             for (int i = 0; i < 2 * GameTime.TicksPerDay + GameTime.TicksPerDay / 2; i++) { city.Step(); }

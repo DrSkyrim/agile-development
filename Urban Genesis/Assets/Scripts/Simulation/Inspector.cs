@@ -27,10 +27,9 @@ namespace UrbanGenesis.Simulation
             if (b.IsCivic)
             {
                 text.Append(CivicInfo.Description(b.Shape)).Append('\n');
-                RoadSegment host = b.Lots.Count > 0 ? sim.Roads.GetSegment(b.Lots[0].Key.SegmentId) : null;
                 if (b.Shape == BuildingShape.PowerPlant)
                 {
-                    text.Append(host != null && host.HasPower ? "Connected to the power cable on its road.\n" : "Not connected: lay a power cable along the road it stands on.\n");
+                    text.Append(sim.IsConnectedToPipes(b, UtilityKind.Power) ? "Connected to a power cable.\n" : "Not connected: run a power cable up to it.\n");
                 }
                 else if (b.Shape == BuildingShape.WaterTower || b.Shape == BuildingShape.SewageOutlet)
                 {
@@ -163,7 +162,7 @@ namespace UrbanGenesis.Simulation
             }
 
             text.Append("Built for ").Append(CitySimulation.FormatMoney(t.RoadCost(s.Length, s.Type))).Append(", demolishing refunds ")
-                .Append(CitySimulation.FormatMoney(t.RoadRefund(s))).Append(s.HasPower ? " (with its cable)" : "").Append('\n');
+                .Append(CitySimulation.FormatMoney(t.RoadRefund(s))).Append('\n');
             text.Append("Upkeep: ").Append(CitySimulation.FormatMoney(t.UpkeepPerMetreOf(s.Type) * s.Length)).Append(" per week");
             return text.ToString();
         }

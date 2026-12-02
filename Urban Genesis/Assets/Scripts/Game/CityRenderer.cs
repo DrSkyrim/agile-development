@@ -180,18 +180,14 @@ namespace UrbanGenesis.Game
                     closures.Ribbon(segment.Curve.Sample(4.0), segment.HalfWidth, 0.28f, color);
                 }
 
-                // Cables and pipes laid along the road, drawn as thin lines on its two sides.
-                if (segment.HasPower)
-                {
-                    closures.Ribbon(OffsetLine(segment, segment.HalfWidth * 0.55), 0.45, 0.32f, new Color(1.00f, 0.85f, 0.15f, 0.95f));
-                }
-
             }
 
-            // Water and sewage pipes run straight across the land, whether or not a road is above them.
+            // Water and sewage pipes (blue) and power cables (yellow) run straight across the land, whether or not a road is above them.
             foreach (WaterPipe pipe in sim.Pipes)
             {
-                closures.Ribbon(new[] { pipe.A, pipe.B }, 1.1, 0.30f, new Color(0.30f, 0.70f, 1.00f, 0.95f));
+                bool cable = pipe.Kind == UtilityKind.Power;
+                closures.Ribbon(new[] { pipe.A, pipe.B }, cable ? 0.9 : 1.1, cable ? 0.33f : 0.30f,
+                    cable ? new Color(1.00f, 0.85f, 0.15f, 0.95f) : new Color(0.30f, 0.70f, 1.00f, 0.95f));
             }
 
             Building burning = sim.BurningBuilding;

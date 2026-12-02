@@ -1327,7 +1327,7 @@ namespace UrbanGenesis.Game
 
         private string GroupTip(string name)
         {
-            if (name == "Power cable") { return "Power cable: click a road to lay a cable along it. The road is closed for " + CitySimulation.UtilityWorkDays + " days"; }
+            if (name == "Power cable") { return "Power cable: click to start, click again to lay it, anywhere on the map. Only the roads it runs under are closed, for " + CitySimulation.UtilityWorkDays + " days"; }
             if (name == "Water pipe") { return "Water pipe: click to start, click again to lay it. Only the roads it runs under are closed, for " + CitySimulation.UtilityWorkDays + " days"; }
             foreach (BuildingShape shape in new[] { BuildingShape.PowerPlant, BuildingShape.WaterTower, BuildingShape.SewageOutlet, BuildingShape.Hospital,
                 BuildingShape.PoliceStation, BuildingShape.FireStation, BuildingShape.School })

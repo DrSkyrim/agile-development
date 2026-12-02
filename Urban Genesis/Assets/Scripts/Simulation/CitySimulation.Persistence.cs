@@ -69,8 +69,7 @@ namespace UrbanGenesis.Simulation
                     P2X = seg.Curve.P2.X, P2Y = seg.Curve.P2.Y,
                     Type = (int)seg.Type,
                     Open = seg.OpenFraction,
-                    Outside = seg.IsOutsideConnection,
-                    Power = seg.HasPower
+                    Outside = seg.IsOutsideConnection
                 });
             }
 
@@ -88,6 +87,7 @@ namespace UrbanGenesis.Simulation
                 s.Pipes.Add(pipe.A.Y);
                 s.Pipes.Add(pipe.B.X);
                 s.Pipes.Add(pipe.B.Y);
+                s.PipeKinds.Add(pipe.Kind == UtilityKind.Power ? 1 : 0);
             }
 
             foreach (Building b in buildings.Values)
@@ -165,7 +165,6 @@ namespace UrbanGenesis.Simulation
             {
                 var curve = new RoadCurve(new Vec2(d.P0X, d.P0Y), new Vec2(d.P1X, d.P1Y), new Vec2(d.P2X, d.P2Y));
                 RoadSegment seg = city.Roads.RestoreSegment(d.Id, d.A, d.B, curve, (RoadType)d.Type, d.Open, d.Outside);
-                seg.HasPower = d.Power;
                 if (d.Outside)
                 {
                     city.outsideConnections.Add(new OutsideConnection { Segment = seg });
@@ -198,12 +197,28 @@ namespace UrbanGenesis.Simulation
 
             for (int i = 0; s.Pipes != null && i + 3 < s.Pipes.Count; i += 4)
             {
+                int kindIndex = i / 4;
+                bool cable = s.PipeKinds != null && kindIndex < s.PipeKinds.Count && s.PipeKinds[kindIndex] == 1;
                 city.pipes.Add(new WaterPipe
                 {
                     Id = city.nextPipeId++,
+                    Kind = cable ? UtilityKind.Power : UtilityKind.Water,
                     A = new Vec2(s.Pipes[i], s.Pipes[i + 1]),
                     B = new Vec2(s.Pipes[i + 2], s.Pipes[i + 3])
                 });
+            }
+
+            // Old saves kept a cable as a flag on a road: lay it again as free-form cables along that road.
+            foreach (CitySnapshot.SegmentData d in segments)
+            {
+                RoadSegment seg = city.Roads.GetSegment(d.Id);
+                if (!d.Power || seg == null) { continue; }
+                List<Vec2> line = seg.Curve.Sample(40.0);
+                for (int i = 0; i + 1 < line.Count; i++)
+                {
+                    if (Vec2.Distance(line[i], line[i + 1]) < MinPipeLength) { continue; }
+                    city.pipes.Add(new WaterPipe { Id = city.nextPipeId++, Kind = UtilityKind.Power, A = line[i], B = line[i + 1] });
+                }
             }
 
             city.servicesDirty = true;

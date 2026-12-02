@@ -104,6 +104,7 @@ namespace UrbanGenesis.Game
         public void SelectUtility(UtilityKind kind)
         {
             UtilityKind = kind;
+            pipeDrawing = false;
             SetTool(ToolType.Utility);
         }
 
@@ -173,7 +174,7 @@ namespace UrbanGenesis.Game
                 case ToolType.Junction: return "Click a junction to change its lights and lane connections.";
                 case ToolType.Facility: return CivicInfo.Name(FacilityShape) + ": " + CivicInfo.Description(FacilityShape);
                 case ToolType.Utility:
-                    if (UtilityKind == UtilityKind.Power) { return "Click a road to lay a power cable along it."; }
+                    if (UtilityKind == UtilityKind.Power) { return "Click to start a power cable, click again to lay it. Esc stops."; }
                     return pipeDrawing ? "Click to lay the pipe to there and carry on. Right-click or Esc stops." : "Click to start a water pipe anywhere. Pipes that cross or touch are joined.";
                 case ToolType.Inspect: return "Point at a building or a road to see its details.";
                 case ToolType.Upgrade: return RoadFacts(UpgradeType) + " Click a road to rebuild it (you pay the difference). It is closed for " + CitySimulation.UpgradeWorkDays + " days, then changes type.";
@@ -541,14 +542,16 @@ namespace UrbanGenesis.Game
             }
         }
 
+        private string LineName { get { return UtilityKind == UtilityKind.Power ? "Power cable" : "Water pipe"; } }
+
         private void UpdatePipe(Mouse mouse, bool onMap, Vec2 p)
         {
             cityRenderer.BeginPreview();
             PipePlan plan = null;
-            Vec2 snapped = onMap ? sim.SnapPipePoint(p) : p;
+            Vec2 snapped = onMap ? sim.SnapPipePoint(p, UtilityKind) : p;
             if (onMap && pipeDrawing)
             {
-                plan = sim.PlanPipe(pipeStart, p);
+                plan = sim.PlanPipe(pipeStart, p, UtilityKind);
                 cityRenderer.PreviewRibbonAbove(new[] { plan.A, plan.B }, 1.5, plan.IsValid ? CityPalette.PreviewValid : CityPalette.PreviewInvalid);
                 foreach (RoadSegment road in plan.Crossed)
                 {
@@ -566,11 +569,11 @@ namespace UrbanGenesis.Game
 
             if (!onMap)
             {
-                liveText = pipeDrawing ? "Water pipe: point at the map" : "";
+                liveText = pipeDrawing ? LineName + ": point at the map" : "";
             }
             else if (plan == null)
             {
-                liveText = "Water pipe (" + CitySimulation.FormatMoney(sim.Treasury.UtilityCost(100.0, UtilityKind.Water) / 100.0) + " per metre): click to start";
+                liveText = LineName + " (" + CitySimulation.FormatMoney(sim.Treasury.UtilityCost(100.0, UtilityKind) / 100.0) + " per metre): click to start";
             }
             else if (!plan.IsValid)
             {
@@ -578,7 +581,7 @@ namespace UrbanGenesis.Game
             }
             else
             {
-                liveText = "Water pipe, " + (int)plan.Length + " m: " + CitySimulation.FormatMoney(plan.Cost)
+                liveText = LineName + ", " + (int)plan.Length + " m: " + CitySimulation.FormatMoney(plan.Cost)
                     + (plan.Crossed.Count > 0 ? ". Closes " + plan.Crossed.Count + (plan.Crossed.Count == 1 ? " road" : " roads") + " for " + CitySimulation.UtilityWorkDays + " days (orange)" : ". No road is in the way")
                     + ". Click to lay it.";
             }
@@ -601,7 +604,7 @@ namespace UrbanGenesis.Game
             }
 
             AnnounceChange();
-            string error = sim.LayPipe(pipeStart, p);
+            string error = sim.LayPipe(pipeStart, p, UtilityKind);
             if (error != null)
             {
                 DiscardChange();
@@ -611,62 +614,13 @@ namespace UrbanGenesis.Game
 
             pipeStart = plan.B;
             ShowResult(plan.Crossed.Count > 0
-                ? "Pipe is being laid. " + plan.Crossed.Count + (plan.Crossed.Count == 1 ? " road is" : " roads are") + " closed for " + CitySimulation.UtilityWorkDays + " days."
-                : "Pipe laid.");
+                ? LineName + " is being laid. " + plan.Crossed.Count + (plan.Crossed.Count == 1 ? " road is" : " roads are") + " closed for " + CitySimulation.UtilityWorkDays + " days."
+                : LineName + " laid.");
         }
 
         private void UpdateUtility(Mouse mouse, bool onMap, Vec2 p)
         {
-            if (UtilityKind == UtilityKind.Water)
-            {
-                UpdatePipe(mouse, onMap, p);
-                return;
-            }
-
-            RoadSegment hover = null;
-            if (onMap)
-            {
-                double along;
-                RoadSegment near = sim.Roads.FindSegmentNear(p, RoadSpecs.MaxHalfWidth, out along);
-                if (near != null && near.Curve.DistanceTo(p) <= near.HalfWidth + 1.0)
-                {
-                    hover = near;
-                }
-            }
-
-            cityRenderer.BeginPreview();
-            UtilityPlan plan = null;
-            if (hover != null)
-            {
-                plan = sim.PlanUtility(hover, UtilityKind);
-                cityRenderer.PreviewRibbon(hover.Curve.Sample(4.0), hover.HalfWidth, plan.IsValid ? CityPalette.PreviewValid : CityPalette.PreviewInvalid);
-            }
-
-            cityRenderer.EndPreview();
-            previewShown = true;
-            shownTool = ToolType.None;
-
-            string what = UtilityKind == UtilityKind.Power ? "Power cable" : "Water and sewage pipe";
-            if (plan == null)
-            {
-                liveText = what + ": point at a road to lay it along the whole stretch";
-            }
-            else if (!plan.IsValid)
-            {
-                liveText = plan.Error;
-            }
-            else
-            {
-                liveText = what + ": " + CitySimulation.FormatMoney(plan.Cost) + ". The road is closed for " + CitySimulation.UtilityWorkDays + " days while crews work" + (sim.HasRoadworks(hover) ? " (extends the roadworks already going on)" : "") + ". Click to lay it.";
-            }
-
-            if (hover != null && plan != null && plan.IsValid && onMap && mouse.leftButton.wasPressedThisFrame)
-            {
-                AnnounceChange();
-                string error = sim.LayUtility(hover, UtilityKind);
-                if (error != null) { DiscardChange(); }
-                ShowResult(error ?? what + " is being laid. The road is closed for " + CitySimulation.UtilityWorkDays + " days.");
-            }
+            UpdatePipe(mouse, onMap, p);
         }
 
         private void UpdateInspect(bool onMap, Vec2 p)

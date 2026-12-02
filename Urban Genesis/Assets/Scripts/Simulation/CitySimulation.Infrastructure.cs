@@ -160,7 +160,7 @@ namespace UrbanGenesis.Simulation
         {
             switch (shape)
             {
-                case BuildingShape.PowerPlant: return "Feeds every road that has a power cable connected to it.";
+                case BuildingShape.PowerPlant: return "Feeds the roads along every power cable connected to it.";
                 case BuildingShape.WaterTower: return "Supplies water to every road a connected pipe runs across. Stands near the river, no road needed.";
                 case BuildingShape.SewageOutlet: return "Takes the sewage away through the same pipes. Stands near the river, no road needed.";
                 case BuildingShape.Hospital: return "Ambulances drive out to the homes. People want to move in where care is near: one hospital covers 3,000 residents.";
@@ -207,10 +207,13 @@ namespace UrbanGenesis.Simulation
         internal List<Lot> Lots;
     }
 
-    /// <summary>A water and sewage pipe: a straight underground run between two points, free of roads.</summary>
+    /// <summary>A water and sewage pipe or a power cable: a straight underground run between two points, free of roads.</summary>
     public sealed class WaterPipe
     {
         public int Id { get; internal set; }
+
+        /// <summary>Water (carries water and sewage) or Power (a cable).</summary>
+        public UtilityKind Kind { get; internal set; }
         public Vec2 A { get; internal set; }
         public Vec2 B { get; internal set; }
         public double Length { get { return Vec2.Distance(A, B); } }
@@ -219,6 +222,7 @@ namespace UrbanGenesis.Simulation
 
     public sealed class PipePlan
     {
+        public UtilityKind Kind;
         public bool IsValid;
         public string Error = "";
         public double Cost;
@@ -228,15 +232,6 @@ namespace UrbanGenesis.Simulation
 
         /// <summary>The roads the pipe runs under; each is closed for the roadworks.</summary>
         public List<RoadSegment> Crossed = new List<RoadSegment>();
-    }
-
-    public sealed class UtilityPlan
-    {
-        public bool IsValid;
-        public string Error = "";
-        public double Cost;
-        public RoadSegment Segment;
-        public UtilityKind Kind;
     }
 
     public sealed partial class CitySimulation
@@ -604,72 +599,15 @@ namespace UrbanGenesis.Simulation
             segment.OpenFraction = 0f;
         }
 
-        public static bool HasLine(RoadSegment segment, UtilityKind kind)
-        {
-            return kind == UtilityKind.Power && segment.HasPower;
-        }
-
-        /// <summary>Checks a power cable along a road. (Water pipes are free of roads: see <see cref="PlanPipe"/>.)</summary>
-        public UtilityPlan PlanUtility(RoadSegment segment, UtilityKind kind)
-        {
-            var plan = new UtilityPlan { Segment = segment, Kind = kind };
-            if (kind != UtilityKind.Power)
-            {
-                plan.Error = "Water pipes are drawn across the land, not along a road.";
-                return plan;
-            }
-
-            if (segment.IsOutsideConnection || segment.HasLots == false)
-            {
-                plan.Error = "Highways carry no power cables: lay them along ordinary roads.";
-                return plan;
-            }
-
-            if (segment.HasPower)
-            {
-                plan.Error = "This road already has a power cable.";
-                return plan;
-            }
-
-            if (segment.IsClosed && !HasRoadworks(segment))
-            {
-                plan.Error = "The road is closed right now. Try again when it reopens.";
-                return plan;
-            }
-
-            plan.Cost = Treasury.UtilityCost(segment.Length, kind);
-            if (!Treasury.CanAfford(plan.Cost))
-            {
-                plan.Error = "Not enough money: " + FormatMoney(plan.Cost) + " needed.";
-                return plan;
-            }
-
-            plan.IsValid = true;
-            return plan;
-        }
-
-        /// <summary>Lays a power cable and closes the road for <see cref="UtilityWorkDays"/> days while the crews dig. Returns an error message, or null.</summary>
-        public string LayUtility(RoadSegment segment, UtilityKind kind)
-        {
-            UtilityPlan plan = PlanUtility(segment, kind);
-            if (!plan.IsValid) { return plan.Error; }
-
-            Treasury.Charge(plan.Cost);
-            segment.HasPower = true;
-            StartRoadworks(segment);
-            servicesDirty = true;
-            Revision++;
-            return null;
-        }
-
         /// <summary>The pipe end or pipe body nearest to the point if there is one within <see cref="PipeSnapRadius"/>, otherwise the point itself.</summary>
-        public Vec2 SnapPipePoint(Vec2 p)
+        public Vec2 SnapPipePoint(Vec2 p, UtilityKind kind = UtilityKind.Water)
         {
             Vec2 best = p;
             double bestDistance = PipeSnapRadius;
             bool snapped = false;
             foreach (WaterPipe pipe in pipes)
             {
+                if (pipe.Kind != kind) { continue; }
                 double d = Vec2.Distance(p, pipe.A);
                 if (d < bestDistance) { bestDistance = d; best = pipe.A; snapped = true; }
                 d = Vec2.Distance(p, pipe.B);
@@ -680,6 +618,7 @@ namespace UrbanGenesis.Simulation
 
             foreach (WaterPipe pipe in pipes)
             {
+                if (pipe.Kind != kind) { continue; }
                 double u;
                 double d = Geometry.DistanceToSegment(p, pipe.A, pipe.B, out u);
                 if (d < bestDistance)
@@ -693,10 +632,10 @@ namespace UrbanGenesis.Simulation
         }
 
         /// <summary>Checks a pipe between two points: its length, cost, and the roads it would run under (those get closed).</summary>
-        public PipePlan PlanPipe(Vec2 from, Vec2 to)
+        public PipePlan PlanPipe(Vec2 from, Vec2 to, UtilityKind kind = UtilityKind.Water)
         {
-            var plan = new PipePlan { A = SnapPipePoint(from) };
-            plan.B = SnapPipePoint(to);
+            var plan = new PipePlan { Kind = kind, A = SnapPipePoint(from, kind) };
+            plan.B = SnapPipePoint(to, kind);
             plan.Length = Vec2.Distance(plan.A, plan.B);
 
             double half = Roads.WorldBounds.MaxX;
@@ -714,7 +653,7 @@ namespace UrbanGenesis.Simulation
 
             if (plan.Length > MaxPipeLength)
             {
-                plan.Error = "Too long: a pipe run can be at most " + (int)MaxPipeLength + " m. Lay it in pieces.";
+                plan.Error = "Too long: " + (kind == UtilityKind.Power ? "a cable run" : "a pipe run") + " can be at most " + (int)MaxPipeLength + " m. Lay it in pieces.";
                 return plan;
             }
 
@@ -728,7 +667,7 @@ namespace UrbanGenesis.Simulation
                 }
             }
 
-            plan.Cost = Treasury.UtilityCost(plan.Length, UtilityKind.Water);
+            plan.Cost = Treasury.UtilityCost(plan.Length, kind);
             if (!Treasury.CanAfford(plan.Cost))
             {
                 plan.Error = "Not enough money: " + FormatMoney(plan.Cost) + " needed.";
@@ -740,13 +679,13 @@ namespace UrbanGenesis.Simulation
         }
 
         /// <summary>Lays the pipe; every road it runs under is closed for the roadworks. Returns an error message, or null.</summary>
-        public string LayPipe(Vec2 from, Vec2 to)
+        public string LayPipe(Vec2 from, Vec2 to, UtilityKind kind = UtilityKind.Water)
         {
-            PipePlan plan = PlanPipe(from, to);
+            PipePlan plan = PlanPipe(from, to, kind);
             if (!plan.IsValid) { return plan.Error; }
 
             Treasury.Charge(plan.Cost);
-            pipes.Add(new WaterPipe { Id = nextPipeId++, A = plan.A, B = plan.B });
+            pipes.Add(new WaterPipe { Id = nextPipeId++, Kind = kind, A = plan.A, B = plan.B });
             foreach (RoadSegment road in plan.Crossed) { StartRoadworks(road); }
             servicesDirty = true;
             Revision++;
@@ -795,18 +734,18 @@ namespace UrbanGenesis.Simulation
         public bool RemovePipe(WaterPipe pipe)
         {
             if (pipe == null || !pipes.Remove(pipe)) { return false; }
-            Treasury.Refund(Treasury.UtilityCost(pipe.Length, UtilityKind.Water) * Treasury.RefundShare);
+            Treasury.Refund(Treasury.UtilityCost(pipe.Length, pipe.Kind) * Treasury.RefundShare);
             servicesDirty = true;
             Revision++;
             return true;
         }
 
-        /// <summary>True if a pipe touches the (water tower or sewage outlet) building.</summary>
-        public bool IsConnectedToPipes(Building b)
+        /// <summary>True if a pipe (or, for the power plant, a cable) touches the building.</summary>
+        public bool IsConnectedToPipes(Building b, UtilityKind kind = UtilityKind.Water)
         {
             foreach (WaterPipe pipe in pipes)
             {
-                if (PipeTouches(pipe, b)) { return true; }
+                if (pipe.Kind == kind && PipeTouches(pipe, b)) { return true; }
             }
 
             return false;
@@ -839,7 +778,6 @@ namespace UrbanGenesis.Simulation
         internal void RecomputeServices()
         {
             servicesDirty = false;
-            FloodPower();
 
             // Pipes that touch each other form one network; a network feeds what its tower or outlet is joined to.
             int n = pipes.Count;
@@ -850,7 +788,7 @@ namespace UrbanGenesis.Simulation
                 Aabb box = pipes[i].Bounds.Expanded(PipeConnectRadius);
                 for (int j = i + 1; j < n; j++)
                 {
-                    if (box.Overlaps(pipes[j].Bounds) && Geometry.SegmentDistance(pipes[i].A, pipes[i].B, pipes[j].A, pipes[j].B) <= PipeConnectRadius)
+                    if (pipes[i].Kind == pipes[j].Kind && box.Overlaps(pipes[j].Bounds) && Geometry.SegmentDistance(pipes[i].A, pipes[i].B, pipes[j].A, pipes[j].B) <= PipeConnectRadius)
                     {
                         next[i].Add(j);
                         next[j].Add(i);
@@ -858,36 +796,12 @@ namespace UrbanGenesis.Simulation
                 }
             }
 
-            FloodPipes(BuildingShape.WaterTower, next, wateredSegments);
-            FloodPipes(BuildingShape.SewageOutlet, next, sewerSegments);
+            FloodPipes(BuildingShape.PowerPlant, UtilityKind.Power, next, poweredSegments);
+            FloodPipes(BuildingShape.WaterTower, UtilityKind.Water, next, wateredSegments);
+            FloodPipes(BuildingShape.SewageOutlet, UtilityKind.Water, next, sewerSegments);
         }
 
-        private void FloodPower()
-        {
-            poweredSegments.Clear();
-            var queue = new Queue<RoadSegment>();
-            foreach (Building b in buildings.Values)
-            {
-                if (b.Shape != BuildingShape.PowerPlant || b.Lots.Count == 0) { continue; }
-                RoadSegment host = Roads.GetSegment(b.Lots[0].Key.SegmentId);
-                if (host != null && host.HasPower && poweredSegments.Add(host.Id)) { queue.Enqueue(host); }
-            }
-
-            while (queue.Count > 0)
-            {
-                RoadSegment s = queue.Dequeue();
-                RoadNode[] ends = { s.A, s.B };
-                for (int e = 0; e < 2; e++)
-                {
-                    foreach (RoadSegment other in ends[e].Segments)
-                    {
-                        if (other.HasPower && poweredSegments.Add(other.Id)) { queue.Enqueue(other); }
-                    }
-                }
-            }
-        }
-
-        private void FloodPipes(BuildingShape source, List<int>[] next, HashSet<int> servedSegments)
+        private void FloodPipes(BuildingShape source, UtilityKind kind, List<int>[] next, HashSet<int> servedSegments)
         {
             servedSegments.Clear();
             var reached = new bool[pipes.Count];
@@ -897,7 +811,7 @@ namespace UrbanGenesis.Simulation
                 if (b.Shape != source) { continue; }
                 for (int i = 0; i < pipes.Count; i++)
                 {
-                    if (!reached[i] && PipeTouches(pipes[i], b)) { reached[i] = true; queue.Enqueue(i); }
+                    if (!reached[i] && pipes[i].Kind == kind && PipeTouches(pipes[i], b)) { reached[i] = true; queue.Enqueue(i); }
                 }
             }
 

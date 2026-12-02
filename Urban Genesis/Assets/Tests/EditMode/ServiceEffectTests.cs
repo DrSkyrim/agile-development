@@ -59,15 +59,24 @@ namespace UrbanGenesis.Tests
         }
 
         [Test]
-        public void ARoadGivesBackHalfOfItsPriceAndItsCable()
+        public void ARoadGivesBackHalfOfItsPrice_AndACableGivesBackHalfOfItsOwn()
         {
             CitySimulation city = Unlocked(Town());
             RoadSegment east = Segment(city, false);
-            Assert.IsNull(city.LayUtility(east, UtilityKind.Power));
-            double expected = (city.Treasury.RoadCost(east.Length, east.Type) + city.Treasury.UtilityCost(east.Length, UtilityKind.Power)) * 0.5;
+            double expected = city.Treasury.RoadCost(east.Length, east.Type) * 0.5;
             Assert.AreEqual(expected, city.Treasury.RoadRefund(east), 0.01);
 
+            // A cable far from any road gives half of its price back.
+            double start = city.Treasury.Balance;
+            Assert.IsNull(city.LayPipe(new Vec2(0, 300), new Vec2(100, 300), UtilityKind.Power));
+            double paid = start - city.Treasury.Balance;
+            Assert.AreEqual(1000.0, paid, 0.01);
+            double beforeCable = city.Treasury.Balance;
+            Assert.AreEqual(1, city.Bulldoze(new Vec2(50, 301), 5, true));
+            Assert.AreEqual(beforeCable + paid * 0.5, city.Treasury.Balance, 0.01);
+
             Vec2 middle = east.Curve.PointAtLength(east.Length * 0.5);
+            Assert.IsNull(city.LayPipe(new Vec2(middle.X + 30, middle.Y - 40), new Vec2(middle.X + 30, middle.Y + 40)));
             double closedBefore = city.Treasury.Balance;
             city.Bulldoze(middle, 5, true);
             Assert.AreEqual(closedBefore, city.Treasury.Balance, 0.01, "a road under roadworks cannot be demolished");
