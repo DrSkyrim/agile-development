@@ -1119,7 +1119,7 @@ namespace UrbanGenesis.Game
             }
             if (sim.Treasury.IsEnabled)
             {
-                text += "\n" + CitySimulation.FormatMoney(sim.Treasury.RoadCost(length, RoadType));
+                text += "\n" + CitySimulation.FormatMoney(sim.Treasury.RoadCost(length, RoadType, plan.IsValid ? plan.BridgeLength : 0.0));
             }
 
             return text;
@@ -1139,6 +1139,11 @@ namespace UrbanGenesis.Game
                 text += ShiftHeld()
                     ? "  -  will demolish " + inTheWay + (inTheWay == 1 ? " building" : " buildings")
                     : "  -  " + inTheWay + (inTheWay == 1 ? " building" : " buildings") + " in the way: hold Shift to demolish";
+            }
+
+            if (plan.BridgeLength > 0.0)
+            {
+                text += "  -  bridge over the river, " + Mathf.RoundToInt((float)plan.BridgeLength) + " m, costs extra";
             }
 
             if (plan.Start.Kind != AnchorKind.New || plan.End.Kind != AnchorKind.New)

@@ -50,6 +50,9 @@ namespace UrbanGenesis.Simulation
 
         public RoadCurve Curve { get; internal set; }
         public RoadType Type { get; internal set; }
+
+        /// <summary>How many metres of the road cross the river on a bridge (0 for a road on dry land).</summary>
+        public double BridgeLength { get; internal set; }
         public RoadAnchor Start { get; internal set; }
         public RoadAnchor End { get; internal set; }
 
@@ -379,6 +382,19 @@ namespace UrbanGenesis.Simulation
         /// <summary>Set by the simulation: returns true for ground where no road may go (the river and its banks).</summary>
         public Func<Vec2, bool> IsBlocked { get; set; }
 
+        /// <summary>The longest stretch of a road that may cross the river on a bridge (the banks count too), in metres.</summary>
+        public const double MaxBridgeLength = 140.0;
+
+        /// <summary>How many metres of a road lie over the river (and its banks).</summary>
+        public double BridgeLengthOf(RoadCurve curve)
+        {
+            if (IsBlocked == null) { return 0.0; }
+            int wet = 0;
+            List<Vec2> samples = curve.Sample(4.0);
+            for (int i = 0; i < samples.Count; i++) { if (IsBlocked(samples[i])) { wet++; } }
+            return wet * 4.0;
+        }
+
         /// <summary>Only while the highway to the outside world is built: it may run off the edge of the map.</summary>
         internal bool AllowOffMap { get; set; }
 
@@ -414,13 +430,36 @@ namespace UrbanGenesis.Simulation
             }
 
             List<Vec2> samples = curve.Sample(4.0);
+            double bridge = 0.0;
             if (IsBlocked != null)
             {
+                int runs = 0, wet = 0;
+                bool inRun = false, touchesEnd = false;
                 for (int i = 0; i < samples.Count; i++)
                 {
                     if (IsBlocked(samples[i]))
                     {
-                        return RoadPlan.Fail("The river is in the way: roads cannot cross it or run along its banks.");
+                        if (!inRun) { runs++; inRun = true; }
+                        wet++;
+                        if (i == 0 || i == samples.Count - 1) { touchesEnd = true; }
+                    }
+                    else
+                    {
+                        inRun = false;
+                    }
+                }
+
+                if (wet > 0)
+                {
+                    bridge = wet * 4.0;
+                    if (runs != 1 || touchesEnd)
+                    {
+                        return RoadPlan.Fail("The river is in the way: a bridge must start on dry land on one side and end on dry land on the other. Roads cannot run along the banks.");
+                    }
+
+                    if (bridge > MaxBridgeLength)
+                    {
+                        return RoadPlan.Fail("Too long for a bridge (at most " + (int)MaxBridgeLength + " m over the river): cross it more squarely.");
                     }
                 }
             }
@@ -453,7 +492,7 @@ namespace UrbanGenesis.Simulation
                 return RoadPlan.Fail(clearanceError);
             }
 
-            return new RoadPlan { IsValid = true, Error = string.Empty, Curve = curve, Type = type, Start = a, End = b, Crossings = crossings };
+            return new RoadPlan { IsValid = true, Error = string.Empty, Curve = curve, Type = type, Start = a, End = b, Crossings = crossings, BridgeLength = bridge };
         }
 
         /// <summary>
@@ -861,6 +900,7 @@ namespace UrbanGenesis.Simulation
         private RoadSegment AddPiece(RoadNode from, RoadNode to, RoadCurve curve, RoadType type)
         {
             var segment = new RoadSegment(nextSegmentId++, from, to, curve, RoadSpecs.BaseCapacity(type), type);
+            segment.BridgeLength = BridgeLengthOf(curve);
             segments[segment.Id] = segment;
             from.Attach(segment);
             to.Attach(segment);
@@ -912,6 +952,7 @@ namespace UrbanGenesis.Simulation
             RoadNode b = nodes[nodeB];
             var segment = new RoadSegment(id, a, b, curve, RoadSpecs.BaseCapacity(type), type);
             segment.OpenFraction = openFraction;
+            segment.BridgeLength = BridgeLengthOf(curve);
             segment.IsOutsideConnection = outsideConnection;
             segments[id] = segment;
             nextSegmentId = Math.Max(nextSegmentId, id + 1);
@@ -958,6 +999,8 @@ namespace UrbanGenesis.Simulation
 
             var first = new RoadSegment(nextSegmentId++, old.A, middle, firstCurve, old.BaseCapacity, old.Type);
             var second = new RoadSegment(nextSegmentId++, middle, old.B, secondCurve, old.BaseCapacity, old.Type);
+            first.BridgeLength = BridgeLengthOf(firstCurve);
+            second.BridgeLength = BridgeLengthOf(secondCurve);
             first.IsOutsideConnection = old.IsOutsideConnection;
             second.IsOutsideConnection = old.IsOutsideConnection;
             first.OpenFraction = old.OpenFraction;

@@ -169,6 +169,37 @@ namespace UrbanGenesis.Game
             return points;
         }
 
+        private void AddBridgeRailings(RoadSegment segment)
+        {
+            double length = segment.Length;
+            double runStart = -1.0;
+            for (double l = 0.0; l <= length + 4.0; l += 4.0)
+            {
+                double at = Math.Min(l, length);
+                bool wet = sim.Roads.IsBlocked(segment.Curve.PointAtLength(at));
+                if (wet && runStart < 0.0) { runStart = Math.Max(0.0, at - 4.0); }
+                if ((!wet || at >= length) && runStart >= 0.0)
+                {
+                    double runEnd = Math.Min(length, at + (wet ? 0.0 : 0.0));
+                    var left = new List<Vec2>();
+                    var right = new List<Vec2>();
+                    for (double k = runStart; k < runEnd + 3.9; k += 4.0)
+                    {
+                        double kk = Math.Min(k, runEnd);
+                        Vec2 centre = segment.Curve.PointAtLength(kk);
+                        Vec2 normal = segment.Curve.NormalAtLength(kk);
+                        left.Add(centre + normal * (segment.HalfWidth + 0.5));
+                        right.Add(centre - normal * (segment.HalfWidth + 0.5));
+                    }
+
+                    var rail = new Color(0.86f, 0.86f, 0.82f, 1f);
+                    closures.Ribbon(left, 0.45, 0.35f, rail);
+                    closures.Ribbon(right, 0.45, 0.35f, rail);
+                    runStart = -1.0;
+                }
+            }
+        }
+
         private void RefreshClosures()
         {
             closures.Clear();
@@ -180,6 +211,15 @@ namespace UrbanGenesis.Game
                     closures.Ribbon(segment.Curve.Sample(4.0), segment.HalfWidth, 0.28f, color);
                 }
 
+            }
+
+            // Bridges: railings along the stretch of road that crosses the river.
+            if (sim.Roads.IsBlocked != null)
+            {
+                foreach (RoadSegment segment in sim.Roads.Segments)
+                {
+                    if (segment.BridgeLength > 0.0) { AddBridgeRailings(segment); }
+                }
             }
 
             // Water and sewage pipes (blue) and power cables (yellow) run straight across the land, whether or not a road is above them.

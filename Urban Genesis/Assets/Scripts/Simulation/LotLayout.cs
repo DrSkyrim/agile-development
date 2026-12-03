@@ -473,6 +473,17 @@ namespace UrbanGenesis.Simulation
                 }
             }
 
+            // No lots over the river or its banks (a bridge crosses them).
+            if (roads.IsBlocked != null)
+            {
+                for (int i = 0; i < corners.Length; i++)
+                {
+                    if (roads.IsBlocked(corners[i])) { return false; }
+                }
+
+                if (roads.IsBlocked((corners[0] + corners[2]) * 0.5)) { return false; }
+            }
+
             return !OverlapsOtherRoads(segment, corners);
         }
 

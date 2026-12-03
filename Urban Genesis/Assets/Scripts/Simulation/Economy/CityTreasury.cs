@@ -95,10 +95,13 @@ namespace UrbanGenesis.Simulation
         }
 
         /// <summary>What a road of this length costs (zero while money is off).</summary>
-        public double RoadCost(double lengthMetres, RoadType type = RoadType.Street)
+        public double RoadCost(double lengthMetres, RoadType type = RoadType.Street, double bridgeMetres = 0.0)
         {
-            return IsEnabled ? lengthMetres * BuildCostPerMetreOf(type) : 0.0;
+            return IsEnabled ? lengthMetres * BuildCostPerMetreOf(type) + bridgeMetres * BridgeExtraPerMetre : 0.0;
         }
+
+        /// <summary>What each metre of bridge costs on top of the road itself.</summary>
+        public double BridgeExtraPerMetre = 120.0;
 
         public double BuildCostPerMetreOf(RoadType type)
         {
@@ -191,7 +194,7 @@ namespace UrbanGenesis.Simulation
         public double RoadRefund(RoadSegment segment)
         {
             if (segment.IsOutsideConnection) { return 0.0; }
-            return RoadCost(segment.Length, segment.Type) * RefundShare;
+            return RoadCost(segment.Length, segment.Type, segment.BridgeLength) * RefundShare;
         }
 
         /// <summary>Gives back part of what a bulldozed road cost. The outside connection was free, so it refunds nothing.</summary>

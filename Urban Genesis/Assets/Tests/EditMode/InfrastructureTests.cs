@@ -60,17 +60,55 @@ namespace UrbanGenesis.Tests
             Assert.AreEqual("unlocks the fire station and the dense residential zone", CityMilestones.Reward(2));
         }
 
-        [Test]
-        public void ARoadCannotCrossTheRiver()
+        private static CitySimulation CityWithRiver()
         {
             var city = new CitySimulation(1);
             city.Treasury.Enable(1e7);
             var river = new River();
             for (int y = -1000; y <= 1000; y += 40) { river.Points.Add(new Vec2(200, y)); }
             city.SetRiver(river);
+            return city;
+        }
 
-            Assert.IsFalse(city.PlanRoad(new Vec2(0, 0), null, new Vec2(400, 0)).IsValid);
-            StringAssert.Contains("river", city.PlanRoad(new Vec2(0, 0), null, new Vec2(400, 0)).Error);
+        [Test]
+        public void ARoadCrossesTheRiverOnABridgeThatCostsExtra()
+        {
+            CitySimulation city = CityWithRiver();
+            RoadPlan plan = city.PlanRoad(new Vec2(0, 0), null, new Vec2(400, 0));
+            Assert.IsTrue(plan.IsValid, plan.Error);
+            Assert.AreEqual(90.0, plan.BridgeLength, 12.0, "about the width of the water and its banks");
+            Assert.AreEqual(city.Treasury.RoadCost(plan.Curve.Length, RoadType.Street, plan.BridgeLength), plan.Cost, 0.01);
+            Assert.Greater(plan.Cost, city.Treasury.RoadCost(plan.Curve.Length, RoadType.Street));
+
+            double before = city.Treasury.Balance;
+            RoadSegment bridge = city.PlaceRoad(plan);
+            Assert.IsNotNull(bridge);
+            Assert.AreEqual(before - plan.Cost, city.Treasury.Balance, 0.01);
+            Assert.Greater(bridge.BridgeLength, 70.0);
+            StringAssert.Contains("Bridge", Inspector.DescribeRoad(city, null, bridge));
+            Assert.AreEqual(plan.Cost * 0.5, city.Treasury.RoadRefund(bridge), 0.01, "half comes back, bridge included");
+
+            foreach (Lot lot in city.Lots.Lots)
+            {
+                Assert.IsFalse(city.Roads.IsBlocked(lot.Center), "no building plots over the water");
+            }
+
+            // A road that is split by a junction keeps its bridge in one of the halves.
+            Assert.IsNotNull(city.PlaceRoad(city.PlanRoad(new Vec2(60, 300), null, new Vec2(60, 0))));
+            double total = 0.0;
+            foreach (RoadSegment s in city.Roads.Segments) { total += s.BridgeLength; }
+            Assert.AreEqual(bridge.BridgeLength, total, 0.01);
+        }
+
+        [Test]
+        public void ARoadCannotRunAlongTheBanksOrEndOnThem_AndBridgesHaveALimit()
+        {
+            CitySimulation city = CityWithRiver();
+            StringAssert.Contains("river", city.PlanRoad(new Vec2(180, -300), null, new Vec2(180, 300)).Error);
+            StringAssert.Contains("river", city.PlanRoad(new Vec2(-300, 0), null, new Vec2(180, 0)).Error);
+            RoadPlan slanted = city.PlanRoad(new Vec2(150, -300), null, new Vec2(250, 300));
+            Assert.IsFalse(slanted.IsValid);
+            StringAssert.Contains("bridge", slanted.Error);
             Assert.IsTrue(city.PlanRoad(new Vec2(-300, 0), null, new Vec2(100, 0)).IsValid);
         }
 

@@ -161,7 +161,8 @@ namespace UrbanGenesis.Simulation
                 text.Append("Jams: trips through here take ").Append(Round((slowdown - 1.0) * 100.0)).Append("% longer, which counts against the homes, jobs and shops behind it\n");
             }
 
-            text.Append("Built for ").Append(CitySimulation.FormatMoney(t.RoadCost(s.Length, s.Type))).Append(", demolishing refunds ")
+            if (s.BridgeLength > 0.0) { text.Append("Bridge: ").Append((int)s.BridgeLength).Append(" m over the river\n"); }
+            text.Append("Built for ").Append(CitySimulation.FormatMoney(t.RoadCost(s.Length, s.Type, s.BridgeLength))).Append(", demolishing refunds ")
                 .Append(CitySimulation.FormatMoney(t.RoadRefund(s))).Append('\n');
             text.Append("Upkeep: ").Append(CitySimulation.FormatMoney(t.UpkeepPerMetreOf(s.Type) * s.Length)).Append(" per week");
             return text.ToString();

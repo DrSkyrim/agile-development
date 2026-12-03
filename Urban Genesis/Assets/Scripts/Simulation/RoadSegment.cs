@@ -25,6 +25,9 @@ namespace UrbanGenesis.Simulation
         /// <summary>True for the highway that links the city to the outside world. It cannot be bulldozed and costs nothing.</summary>
         public bool IsOutsideConnection { get; internal set; }
 
+        /// <summary>How many metres of this road lie over the river on a bridge.</summary>
+        public double BridgeLength { get; internal set; }
+
         public double Width { get { return RoadSpecs.Width(Type); } }
         public double HalfWidth { get { return RoadSpecs.HalfWidth(Type); } }
         public bool HasLots { get { return RoadSpecs.HasLots(Type); } }

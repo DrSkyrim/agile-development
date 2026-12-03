@@ -263,7 +263,7 @@ namespace UrbanGenesis.Simulation
             }
 
             plan.Demolitions = BuildingsOnRoad(plan.Curve, plan.Type);
-            plan.Cost = Treasury.RoadCost(plan.Curve.Length, plan.Type);
+            plan.Cost = Treasury.RoadCost(plan.Curve.Length, plan.Type, plan.BridgeLength);
             if (!Treasury.CanAfford(plan.Cost))
             {
                 plan.IsValid = false;
@@ -491,7 +491,7 @@ namespace UrbanGenesis.Simulation
                 DemolishWithRefund(inTheWay[i]);
             }
 
-            double cost = Treasury.RoadCost(plan.Curve.Length, plan.Type);
+            double cost = Treasury.RoadCost(plan.Curve.Length, plan.Type, plan.BridgeLength);
             if (!Treasury.CanAfford(cost))
             {
                 return null;
