@@ -100,6 +100,22 @@ Order rule: fix what confuses a first-time player, then show information, then p
 - [x] Settings (kept per user, apply at once): edge scrolling on/off, camera speed 50-200%, interface size 80-150%, reset to defaults.
 - Not tested in the engine yet: the menus are UI built in code and have only been compile-checked.
 
+## Quick-fix batch (branch feature/sprint-6-e, 2026-12-02/03)
+
+- [x] Roads: curved roads auto-connect between two existing roads (or a road and a highway): pick the end and the curve is worked out so it leaves both squarely; hold Ctrl for a manual bend. Closed roads cannot be demolished.
+- [x] Outside highway: runs off the map and can only be joined from one end (the map side).
+- [x] Bridges: a road can cross the river in a single span (max 140 m), costs an extra $120 per metre over water, has railings, and no plots are made over water.
+- [x] Power cables are free-form like pipes (separate network, joined only to cables). Old saves: the "has power" flag of roads becomes cables laid every 40 m along them.
+- [x] Missing power / water / sewage shows as small icons over the building (like Skylines), only for nearby buildings (max 70).
+- [x] Game speed levels are now 1x, 3x and 8x.
+- [x] Job trips reach further (work 5 km, shopping 3 km, goods 9 km). Job numbers per building size rebalanced (factories more workers, shops fewer). Small houses hold 1-2 homes, so residents drop to about 3-6 per house; old saves keep their existing buildings, but resized buildings only appear in new places.
+- [x] Esc closes an open panel or the notification list before it opens the pause menu.
+- [x] Cars are about 0.2 longer/wider. Real car models fitted by length.
+- [x] Traffic: trips start and end beside real homes, shops and workplaces (work: home to job, shopping: home to shop, goods: factory to shop); arrived cars park at the kerb for 20-60 s instead of vanishing; traffic follows a daily rhythm (quiet at night, peaks about 7-9 and 17-19).
+- [x] Building info shows a rough estimate of residents/jobs and weekly tax when a building is idle or just built.
+- Waiting for the team: price balancing ("cheaper everything, lower income").
+- Nothing here has been run in the engine yet (compile + 208 unit tests only).
+
 ## Still open
 
 - Wishlist, for later consultation: should building a new road that creates an intersection (splitting an existing road) close that road for a few days? Not decided; ask the team before building it.

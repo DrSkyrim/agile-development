@@ -52,14 +52,15 @@ namespace UrbanGenesis.Simulation
             if (missing.Length > 0)
             {
                 text.Append("NOT SERVED: no ").Append(missing).Append(". It sits idle and earns nothing.\n");
-                text.Append("Lay a power cable along its road (connected to a power plant) and run a water pipe across or next to the road (connected to a water tower and a sewage outlet).");
+                text.Append("Lay a power cable along its road (connected to a power plant) and run a water pipe across or next to the road (connected to a water tower and a sewage outlet).\n");
+                text.Append(Estimate(sim, b));
                 return text.ToString();
             }
 
             text.Append("Floors: ").Append(b.Floors).Append(", footprint ").Append(b.Width).Append("x").Append(b.Depth).Append(" lots\n");
             if (e == null)
             {
-                text.Append("Just built: the economy has not counted it yet.");
+                text.Append("Just built: the economy has not counted it yet.\n").Append(Estimate(sim, b));
                 return text.ToString();
             }
 
@@ -101,6 +102,29 @@ namespace UrbanGenesis.Simulation
             text.Append("Tax income: about ").Append(CitySimulation.FormatMoney(income)).Append(" per week\n");
             text.Append("Upkeep: none, buildings are free; only roads cost upkeep.");
             return text.ToString();
+        }
+
+
+        /// <summary>A rough guess of what a building holds and earns once it is served, staffed and supplied (the best case).</summary>
+        public static string Estimate(CitySimulation sim, Building b)
+        {
+            EconomyParameters p = sim.Economy.Parameters;
+            CityTreasury t = sim.Treasury;
+            double units = EconomyParameters.Units(b);
+            if (b.IsResidential)
+            {
+                double workers = b.Residents * p.WorkingShare;
+                return "Rough estimate when fully running: about " + Round(b.Residents) + " residents, " + Round(workers) + " of working age, up to "
+                    + CitySimulation.FormatMoney(workers * t.TaxPerEmployedWorkerPerWeek) + " tax per week if they all find jobs.";
+            }
+
+            EconomyProfile profile = p.ProfileOf(b.Shape);
+            double jobs = profile.Jobs * units;
+            double service = profile.Service * units;
+            double income = jobs * t.TaxPerEmployedWorkerPerWeek + (b.Zone == ZoneType.Commercial ? service * t.TaxPerShopperServedPerWeek : 0.0);
+            return "Rough estimate when fully running: about " + Round(jobs) + " jobs"
+                + (b.Zone == ZoneType.Commercial ? ", serving about " + Round(service) + " shoppers" : "")
+                + ", up to " + CitySimulation.FormatMoney(income) + " tax per week.";
         }
 
         public static string Title(RoadSegment s)
