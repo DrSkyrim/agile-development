@@ -259,7 +259,8 @@ namespace UrbanGenesis.Tests
             Vec2? control = city.Roads.AutoCurveControl(new Vec2(0, 0), new Vec2(150, 200), RoadType.Street);
             Assert.IsTrue(control.HasValue);
             Assert.AreEqual(0.0, control.Value.X, 8.0, "leaves the first road squarely");
-            Assert.IsTrue(city.PlanRoad(new Vec2(0, 0), control, new Vec2(150, 200)).IsValid);
+            RoadPlan curve = city.PlanRoad(new Vec2(0, 0), control, new Vec2(150, 200));
+            Assert.IsTrue(curve.IsValid, curve.Error);
         }
 
         [Test]

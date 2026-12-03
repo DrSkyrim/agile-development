@@ -521,16 +521,28 @@ namespace UrbanGenesis.Simulation
                 }
             }
 
-            // The two roads cannot meet in one bend (parallel or facing away): leave the first road squarely and bend towards the other.
+            // The two roads cannot meet in one bend (parallel or facing away): try leaving the first road squarely, then arriving
+            // at the second one squarely, and keep the first bend that makes a valid road.
             Vec2 delta = b.Position - a.Position;
+            double reachA = Vec2.Dot(delta, da.Value);
+            double[] shares = { 0.5, 0.35, 0.25, 0.15 };
+            if (reachA >= MinPieceLength)
             {
-                double reach = Vec2.Dot(delta, da.Value);
-                if (reach >= MinPieceLength) { return a.Position + da.Value * Math.Max(MinPieceLength, reach * 0.5); }
+                foreach (double share in shares)
+                {
+                    Vec2 c = a.Position + da.Value * Math.Max(MinPieceLength, reachA * share);
+                    if (Plan(start, c, end, type).IsValid) { return c; }
+                }
             }
 
+            double reachB = Vec2.Dot(-delta, db.Value);
+            if (reachB >= MinPieceLength)
             {
-                double reach = Vec2.Dot(-delta, db.Value);
-                if (reach >= MinPieceLength) { return b.Position + db.Value * Math.Max(MinPieceLength, reach * 0.5); }
+                foreach (double share in shares)
+                {
+                    Vec2 c = b.Position + db.Value * Math.Max(MinPieceLength, reachB * share);
+                    if (Plan(start, c, end, type).IsValid) { return c; }
+                }
             }
 
             return null;
