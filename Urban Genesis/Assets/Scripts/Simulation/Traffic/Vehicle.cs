@@ -40,6 +40,10 @@ namespace UrbanGenesis.Simulation.Traffic
         public double HeldSeconds;
         public bool Arrived;
 
+        /// <summary>True while the vehicle has reached its destination and stands at the kerb for a while before it goes (it no longer takes part in the lane flow).</summary>
+        public bool Parked;
+        public double ParkSeconds;
+
         public double Length { get { return VehicleSpecs.Length(Type); } }
         public RouteStep Step { get { return Route[StepIndex]; } }
         public bool IsLastStep { get { return StepIndex >= Route.Count - 1; } }

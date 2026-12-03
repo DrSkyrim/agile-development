@@ -39,6 +39,7 @@ namespace UrbanGenesis.Simulation.Traffic
         private readonly List<Request> pending = new List<Request>();
         private readonly List<Vehicle> scratch = new List<Vehicle>();
         private int nextVehicleId = 1;
+        private int parkedCount;
 
         public CityTraffic(CitySimulation city, int seed)
         {
@@ -103,6 +104,37 @@ namespace UrbanGenesis.Simulation.Traffic
             get { return Math.Max(6, Math.Min(MaxVehicles, (int)Math.Round(city.BuildingCount * VehiclesPerBuilding))); }
         }
 
+
+        /// <summary>How long (traffic seconds) a ride stays parked at its destination: 0 for emergency and school vehicles.</summary>
+        public double ParkTimeScale = 1.0;
+
+        private double ParkSecondsFor(Vehicle v)
+        {
+            if (v.Type != VehicleType.Car && v.Type != VehicleType.ShortTruck) { return 0.0; }
+            return ParkTimeScale * (v.Type == VehicleType.Car ? 25.0 + 35.0 * ((v.Id * 37) % 100) / 100.0 : 20.0);
+        }
+
+        /// <summary>How busy the roads are at a given hour (mean about 1): quiet at night, commuter peaks in the morning and evening.</summary>
+        public static double DemandAt(double hour)
+        {
+            hour = ((hour % 24.0) + 24.0) % 24.0;
+            double[] keys = { 0, 3, 5, 7.5, 9, 12, 14, 17.5, 19, 21, 24 };
+            double[] vals = { 0.25, 0.15, 0.35, 1.9, 1.2, 1.0, 0.9, 2.0, 1.1, 0.6, 0.25 };
+            for (int i = 1; i < keys.Length; i++)
+            {
+                if (hour <= keys[i])
+                {
+                    double t = (hour - keys[i - 1]) / (keys[i] - keys[i - 1]);
+                    return vals[i - 1] + (vals[i] - vals[i - 1]) * t;
+                }
+            }
+
+            return 1.0;
+        }
+
+        /// <summary>When true (the default) trips follow the daily rhythm of <see cref="DemandAt"/>.</summary>
+        public bool DailyRhythm = true;
+
         // Roughly how many ticks a trip lasts, used to turn "vehicles on the road" into "trips started per tick".
         private const double TripTicks = 100.0;
 
@@ -134,6 +166,7 @@ namespace UrbanGenesis.Simulation.Traffic
 
             // The city gets about VehiclesPerBuilding vehicles on the road per building; the economy's flows only decide who goes where.
             double perTick = totalVolume > 0.0 ? EffectiveMaxVehicles / TripTicks * TripsPerVolume / totalVolume : 0.0;
+            if (DailyRhythm) { perTick *= DemandAt((city.TickCount % GameTime.TicksPerDay) * 24.0 / GameTime.TicksPerDay); }
             for (int i = 0; i < flows.Count; i++)
             {
                 TripFlow flow = flows[i];
@@ -144,7 +177,7 @@ namespace UrbanGenesis.Simulation.Traffic
                 while (credit >= 1.0)
                 {
                     credit -= 1.0;
-                    Enqueue(ChooseType(flow), flow.FromSegmentId, flow.ToSegmentId);
+                    Enqueue(ChooseType(flow), flow.FromSegmentId, flow.ToSegmentId, false, flow.Kind);
                 }
 
                 credits[key] = credit;
@@ -225,7 +258,7 @@ namespace UrbanGenesis.Simulation.Traffic
             return -1;
         }
 
-        private void Enqueue(VehicleType type, int fromSegment, int toSegment, bool atFront = false)
+        private void Enqueue(VehicleType type, int fromSegment, int toSegment, bool atFront = false, FlowKind? kind = null)
         {
             if (pending.Count >= 40 && !atFront)
             {
@@ -244,10 +277,50 @@ namespace UrbanGenesis.Simulation.Traffic
                 Type = type,
                 FromSegmentId = fromSegment,
                 ToSegmentId = toSegment,
-                FromS = PickSpot(from),
-                ToS = PickSpot(to)
+                FromS = kind.HasValue ? PickBuildingSpot(from, StartZones(kind.Value)) : PickSpot(from),
+                ToS = kind.HasValue ? PickBuildingSpot(to, EndZones(kind.Value)) : PickSpot(to)
             };
             if (atFront) { pending.Insert(0, request); } else { pending.Add(request); }
+        }
+
+
+        private static bool[] StartZones(FlowKind kind)
+        {
+            return kind == FlowKind.Goods ? new[] { false, false, false, true, false, false } : new[] { false, true, false, false, false, true };
+        }
+
+        private static bool[] EndZones(FlowKind kind)
+        {
+            return kind == FlowKind.Work ? new[] { false, false, true, true, false, false } : new[] { false, false, true, false, false, false };
+        }
+
+        // A kerb spot in front of a building of the wanted zones on this road (chosen at random among them); a random spot if there is none.
+        private double PickBuildingSpot(RoadSegment segment, bool[] zones)
+        {
+            if (segment.IsOutsideConnection) { return PickSpot(segment); }
+            double[] found = null;
+            int n = 0;
+            foreach (Building b in city.Buildings)
+            {
+                if (b.Lots.Count == 0 || !zones[(int)b.Zone]) { continue; }
+                double sum = 0.0;
+                int c = 0;
+                for (int i = 0; i < b.Lots.Count; i++)
+                {
+                    if (b.Lots[i].Key.SegmentId != segment.Id) { continue; }
+                    sum += (b.Lots[i].Key.Col + 0.5) * RoadNetwork.LotSize;
+                    c++;
+                }
+
+                if (c == 0) { continue; }
+                if (found == null) { found = new double[8]; }
+                if (n == found.Length) { Array.Resize(ref found, n * 2); }
+                found[n++] = sum / c;
+            }
+
+            if (n == 0) { return PickSpot(segment); }
+            double s = found[rng.Next(n)];
+            return Math.Max(4.0, Math.Min(segment.Length - 4.0, s));
         }
 
         // A spot beside the road to start or stop at: away from the junctions at either end where it can be.
@@ -267,7 +340,7 @@ namespace UrbanGenesis.Simulation.Traffic
             int tries = Math.Min(pending.Count, 25);
             for (int i = 0; i < tries && pending.Count > 0; i++)
             {
-                if (vehicles.Count >= EffectiveMaxVehicles && pending[0].Type != VehicleType.FireTruck)
+                if (vehicles.Count - parkedCount >= EffectiveMaxVehicles && pending[0].Type != VehicleType.FireTruck)
                 {
                     return;
                 }
@@ -371,6 +444,7 @@ namespace UrbanGenesis.Simulation.Traffic
             for (int i = 0; i < vehicles.Count; i++)
             {
                 Vehicle v = vehicles[i];
+                if (v.Parked) { continue; }
                 RouteStep step = v.Step;
                 LaneList(step.Segment, step.Forward, v.Lane).Add(v);
             }
@@ -482,7 +556,7 @@ namespace UrbanGenesis.Simulation.Traffic
 
             // Who may cross a junction: whoever has waited longest gets the first claim.
             scratch.Clear();
-            scratch.AddRange(vehicles);
+            for (int i = 0; i < vehicles.Count; i++) { if (!vehicles[i].Parked) { scratch.Add(vehicles[i]); } }
             scratch.Sort((a, b) => b.WaitSeconds.CompareTo(a.WaitSeconds));
             for (int i = 0; i < scratch.Count; i++)
             {
@@ -501,15 +575,32 @@ namespace UrbanGenesis.Simulation.Traffic
             for (int i = vehicles.Count - 1; i >= 0; i--)
             {
                 Vehicle v = vehicles[i];
-                Cross(v);
+                if (!v.Parked) { Cross(v); }
                 v.Age += dt;
-                v.StuckSeconds = v.Speed < 0.2 ? v.StuckSeconds + dt : 0.0;
+                v.StuckSeconds = v.Speed < 0.2 && !v.Parked ? v.StuckSeconds + dt : 0.0;
                 v.WaitSeconds = v.Speed < 0.5 ? v.WaitSeconds + dt : 0.0;
                 ReleaseToken(v, dt);
                 if (v.Arrived)
                 {
-                    Arrivals++;
-                    Remove(i);
+                    if (!v.Parked && ParkSecondsFor(v) > 0.0)
+                    {
+                        // Arrived: stay at the kerb a while (shopping, a shift change, unloading) instead of vanishing.
+                        v.Parked = true;
+                        v.Speed = 0.0;
+                        v.ParkSeconds = ParkSecondsFor(v);
+                        parkedCount++;
+                        Arrivals++;
+                    }
+                    else if (v.Parked)
+                    {
+                        v.ParkSeconds -= dt;
+                        if (v.ParkSeconds <= 0.0) { Remove(i); }
+                    }
+                    else
+                    {
+                        Arrivals++;
+                        Remove(i);
+                    }
                 }
                 else if (v.StuckSeconds > MaxStuckSeconds)
                 {
@@ -543,6 +634,7 @@ namespace UrbanGenesis.Simulation.Traffic
         private void Remove(int index)
         {
             Vehicle v = vehicles[index];
+            if (v.Parked) { parkedCount--; }
             vehicles.RemoveAt(index);
             stopGap.Remove(v);
             plannedLane.Remove(v);

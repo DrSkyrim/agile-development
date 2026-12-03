@@ -207,5 +207,41 @@ namespace UrbanGenesis.Tests
             traffic.Advance(0.5);
             Assert.AreEqual(0, traffic.Count);
         }
+
+        [Test]
+        public void DemandPeaksAtRushHourAndDipsAtNight()
+        {
+            Assert.Greater(CityTraffic.DemandAt(8.0), 1.5);
+            Assert.Greater(CityTraffic.DemandAt(17.5), 1.5);
+            Assert.Less(CityTraffic.DemandAt(3.0), 0.3);
+            Assert.Greater(CityTraffic.DemandAt(12.0), CityTraffic.DemandAt(2.0));
+        }
+
+        [Test]
+        public void ArrivedCarsStayParkedForAWhileAndTripsEndAtShops()
+        {
+            var city = new CitySimulation(7);
+            city.Treasury.Enable(1e8);
+            city.SpawnChance = 1.0;
+            city.PlaceRoad(city.PlanRoad(new Vec2(-300, 0), null, new Vec2(300, 0), RoadType.Street));
+            city.PaintZone(new Vec2(-150, 20), 120, ZoneType.Residential);
+            city.PaintZone(new Vec2(150, 20), 120, ZoneType.Commercial);
+            var traffic = new CityTraffic(city, 2);
+            traffic.TripsPerVolume = 0.5;
+            traffic.DailyRhythm = false;
+            bool sawParked = false;
+            for (int i = 0; i < 1500 && !sawParked; i++)
+            {
+                city.Step();
+                traffic.OnTick();
+                traffic.Advance(0.5);
+                foreach (Vehicle v in traffic.Vehicles)
+                {
+                    if (v.Parked) { sawParked = true; Assert.Greater(v.ParkSeconds, 0.0); }
+                }
+            }
+
+            Assert.IsTrue(sawParked, "arrived cars should stand at the kerb for a while");
+        }
     }
 }

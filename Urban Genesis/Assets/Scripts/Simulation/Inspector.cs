@@ -121,7 +121,7 @@ namespace UrbanGenesis.Simulation
             for (int i = 0; i < traffic.Vehicles.Count; i++)
             {
                 Vehicle v = traffic.Vehicles[i];
-                if (v.Route != null && v.StepIndex < v.Route.Count && v.Step.Segment == s) { count++; }
+                if (!v.Parked && v.Route != null && v.StepIndex < v.Route.Count && v.Step.Segment == s) { count++; }
             }
 
             return count;
@@ -135,7 +135,7 @@ namespace UrbanGenesis.Simulation
             for (int i = 0; i < traffic.Vehicles.Count; i++)
             {
                 Vehicle v = traffic.Vehicles[i];
-                if (v.Route == null || v.StepIndex >= v.Route.Count) { continue; }
+                if (v.Parked || v.Route == null || v.StepIndex >= v.Route.Count) { continue; }
                 int id = v.Step.Segment.Id;
                 int n;
                 load.TryGetValue(id, out n);
