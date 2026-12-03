@@ -109,6 +109,7 @@ Order rule: fix what confuses a first-time player, then show information, then p
 - [x] Missing power / water / sewage shows as small icons over the building (like Skylines), only for nearby buildings (max 70).
 - [x] Game speed levels are now 1x, 3x and 8x.
 - [x] Job trips reach further (work 5 km, shopping 3 km, goods 9 km). Job numbers per building size rebalanced (factories more workers, shops fewer). Small houses hold 1-2 homes, so residents drop to about 3-6 per house; old saves keep their existing buildings, but resized buildings only appear in new places.
+- [x] (2026-12-03, after a first test) Service icons are now real objects in the world above each building, turned to face the camera, instead of HUD overlays (those lagged and looked wrong when rotating). Curved auto-connect also works between two parallel roads (it leaves the first road squarely and bends to the second); it only applies when both ends are on existing roads, otherwise the manual bend stays.
 - [x] Esc closes an open panel or the notification list before it opens the pause menu.
 - [x] Cars are about 0.2 longer/wider. Real car models fitted by length.
 - [x] Traffic: trips start and end beside real homes, shops and workplaces (work: home to job, shopping: home to shop, goods: factory to shop); arrived cars park at the kerb for 20-60 s instead of vanishing; traffic follows a daily rhythm (quiet at night, peaks about 7-9 and 17-19).

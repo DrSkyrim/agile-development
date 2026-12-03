@@ -250,6 +250,19 @@ namespace UrbanGenesis.Tests
         }
 
         [Test]
+        public void ACurveBetweenTwoParallelRoadsStillCurvesItself()
+        {
+            var city = new CitySimulation(1);
+            city.Treasury.Enable(1e7);
+            city.PlaceRoad(city.PlanRoad(new Vec2(-300, 0), null, new Vec2(300, 0)));
+            city.PlaceRoad(city.PlanRoad(new Vec2(-300, 200), null, new Vec2(300, 200)));
+            Vec2? control = city.Roads.AutoCurveControl(new Vec2(0, 0), new Vec2(150, 200), RoadType.Street);
+            Assert.IsTrue(control.HasValue);
+            Assert.AreEqual(0.0, control.Value.X, 8.0, "leaves the first road squarely");
+            Assert.IsTrue(city.PlanRoad(new Vec2(0, 0), control, new Vec2(150, 200)).IsValid);
+        }
+
+        [Test]
         public void OldSavesWithACableOnARoadGetFreeFormCablesAlongIt()
         {
             CitySimulation city = Town();

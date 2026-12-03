@@ -83,6 +83,7 @@ namespace UrbanGenesis.Game
             TrafficRenderer trafficRenderer = CreateChild<TrafficRenderer>("Traffic Renderer");
             trafficRenderer.Init(Traffic);
 
+            CreateChild<ServiceIcons>("Service Icons").Init(Simulation, rig);
             cityRenderer.Init(Simulation);
             cityRenderer.SetTraffic(Traffic);
             rig.Init(hud, (float)(Simulation.Roads.WorldBounds.MaxX));

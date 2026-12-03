@@ -491,7 +491,6 @@ namespace UrbanGenesis.Game
             BuildInspect();
             BuildSummary();
             BuildMinimap();
-            BuildServiceMarkers();
             BuildLog();
             BuildTooltip();
 
@@ -716,98 +715,6 @@ namespace UrbanGenesis.Game
         private static bool resolvedVisible(VisualElement element)
         {
             return element.resolvedStyle.display != DisplayStyle.None;
-        }
-
-        // ------------------------------------------------------------ missing-service icons
-
-        private const int MaxServiceMarkers = 70;
-        private const float ServiceMarkerMaxDistance = 900f;
-        private const float ServiceMarkerInterval = 0.15f;
-        private VisualElement markerLayer;
-        private readonly List<VisualElement[]> markers = new List<VisualElement[]>();
-        private float nextMarkerUpdate;
-        private static readonly string[] ServiceIcons = { "zap", "droplets", "waves" };
-        private static readonly string[] ServiceClasses = { "ug-service--power", "ug-service--water", "ug-service--sewage" };
-
-        private void BuildServiceMarkers()
-        {
-            markerLayer = new VisualElement { name = "ServiceMarkers" };
-            markerLayer.pickingMode = PickingMode.Ignore;
-            markerLayer.style.position = Position.Absolute;
-            markerLayer.style.left = 0;
-            markerLayer.style.top = 0;
-            markerLayer.style.right = 0;
-            markerLayer.style.bottom = 0;
-            root.Add(markerLayer);
-        }
-
-        // Small round icons over buildings that are missing power, water or sewage (they sit idle until it is connected).
-        private void RefreshServiceMarkers()
-        {
-            if (markerLayer == null || Time.unscaledTime < nextMarkerUpdate) { return; }
-            nextMarkerUpdate = Time.unscaledTime + ServiceMarkerInterval;
-
-            Camera cam = rig != null ? rig.Camera : null;
-            float panelW = root.resolvedStyle.width;
-            float panelH = root.resolvedStyle.height;
-            int used = 0;
-            if (cam != null && rig.Distance <= ServiceMarkerMaxDistance && Screen.width > 0 && panelW > 1f && !float.IsNaN(panelW))
-            {
-                float sx = panelW / Screen.width;
-                float sy = panelH / Screen.height;
-                foreach (Building b in sim.Buildings)
-                {
-                    if (used >= MaxServiceMarkers) { break; }
-                    if (b.IsCivic || b.Lots.Count == 0 || sim.IsServed(b)) { continue; }
-
-                    Vector3 screen = cam.WorldToScreenPoint(CityMetrics.ToWorld(b.Center, b.Floors * CityMetrics.FloorHeight + 3f));
-                    if (screen.z <= 0f || screen.x < -20f || screen.x > Screen.width + 20f || screen.y < -20f || screen.y > Screen.height + 20f) { continue; }
-
-                    int id = b.Lots[0].Key.SegmentId;
-                    bool[] missing = { !sim.SegmentHasPower(id), !sim.SegmentHasWater(id), !sim.SegmentHasSewage(id) };
-                    VisualElement[] marker = MarkerAt(used++);
-                    int count = 0;
-                    for (int i = 0; i < 3; i++)
-                    {
-                        SetDisplay(marker[i + 1], missing[i]);
-                        if (missing[i]) { count++; }
-                    }
-
-                    marker[0].style.left = screen.x * sx - count * 10f;
-                    marker[0].style.top = (Screen.height - screen.y) * sy - 22f;
-                    SetDisplay(marker[0], true);
-                }
-            }
-
-            for (int i = used; i < markers.Count; i++) { SetDisplay(markers[i][0], false); }
-        }
-
-        // A marker is [container, power icon, water icon, sewage icon].
-        private VisualElement[] MarkerAt(int index)
-        {
-            while (markers.Count <= index)
-            {
-                var container = new VisualElement();
-                container.AddToClassList("ug-service-marker");
-                container.pickingMode = PickingMode.Ignore;
-                var parts = new VisualElement[4];
-                parts[0] = container;
-                for (int i = 0; i < 3; i++)
-                {
-                    var badge = new VisualElement();
-                    badge.AddToClassList("ug-service");
-                    badge.AddToClassList(ServiceClasses[i]);
-                    badge.pickingMode = PickingMode.Ignore;
-                    badge.Add(Icon(ServiceIcons[i], "ug-icon--xs"));
-                    container.Add(badge);
-                    parts[i + 1] = badge;
-                }
-
-                markerLayer.Add(container);
-                markers.Add(parts);
-            }
-
-            return markers[index];
         }
 
         // ------------------------------------------------------------ notification log
@@ -1787,7 +1694,6 @@ namespace UrbanGenesis.Game
             UpdateInspect();
             UpdateSummary();
             RefreshMinimap();
-            RefreshServiceMarkers();
             RefreshTooltip();
 
             // Advisory: the tool's live message first, then a transient notice, then a hint for what to do next.

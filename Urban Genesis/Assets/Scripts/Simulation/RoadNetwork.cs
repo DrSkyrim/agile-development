@@ -509,14 +509,31 @@ namespace UrbanGenesis.Simulation
             Vec2? db = LeaveDirection(b, a.Position);
             if (!da.HasValue || !db.HasValue) { return null; }
 
-            // Where the two rays meet (start + t * da = end + s * db), both in front of their roads.
-            double cross = Vec2.Cross(da.Value, db.Value);
-            if (Math.Abs(cross) < 0.05) { return null; }
+            {
+                // Where the two rays meet (start + t * da = end + s * db), both in front of their roads.
+                double cross = Vec2.Cross(da.Value, db.Value);
+                if (Math.Abs(cross) >= 0.05)
+                {
+                    Vec2 d = b.Position - a.Position;
+                    double t = Vec2.Cross(d, db.Value) / cross;
+                    double s = Vec2.Cross(d, da.Value) / cross;
+                    if (t >= MinPieceLength && s >= MinPieceLength) { return a.Position + da.Value * t; }
+                }
+            }
+
+            // The two roads cannot meet in one bend (parallel or facing away): leave the first road squarely and bend towards the other.
             Vec2 delta = b.Position - a.Position;
-            double t = Vec2.Cross(delta, db.Value) / cross;
-            double s = Vec2.Cross(delta, da.Value) / cross;
-            if (t < MinPieceLength || s < MinPieceLength) { return null; }
-            return a.Position + da.Value * t;
+            {
+                double reach = Vec2.Dot(delta, da.Value);
+                if (reach >= MinPieceLength) { return a.Position + da.Value * Math.Max(MinPieceLength, reach * 0.5); }
+            }
+
+            {
+                double reach = Vec2.Dot(-delta, db.Value);
+                if (reach >= MinPieceLength) { return b.Position + db.Value * Math.Max(MinPieceLength, reach * 0.5); }
+            }
+
+            return null;
         }
 
         // The direction a new road leaves an existing road in, or null if there is no natural one.
