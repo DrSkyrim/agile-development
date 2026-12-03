@@ -156,8 +156,8 @@ namespace UrbanGenesis.Simulation
         /// <summary>Upkeep that could not be paid on the last day because the treasury ran dry.</summary>
         public double LastDayShortfall { get; private set; }
 
-        public double PowerLinePerMetre = 10.0;
-        public double WaterPipePerMetre = 14.0;
+        public double PowerLinePerMetre = 5.0;
+        public double WaterPipePerMetre = 7.0;
 
         public double UtilityCost(double length, UtilityKind kind)
         {

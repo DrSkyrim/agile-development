@@ -70,7 +70,7 @@ namespace UrbanGenesis.Tests
             double start = city.Treasury.Balance;
             Assert.IsNull(city.LayPipe(new Vec2(0, 300), new Vec2(100, 300), UtilityKind.Power));
             double paid = start - city.Treasury.Balance;
-            Assert.AreEqual(1000.0, paid, 0.01);
+            Assert.AreEqual(500.0, paid, 0.01);
             double beforeCable = city.Treasury.Balance;
             Assert.AreEqual(1, city.Bulldoze(new Vec2(50, 301), 5, true));
             Assert.AreEqual(beforeCable + paid * 0.5, city.Treasury.Balance, 0.01);
@@ -94,7 +94,7 @@ namespace UrbanGenesis.Tests
             double start = city.Treasury.Balance;
             Assert.IsNull(city.LayPipe(new Vec2(0, 200), new Vec2(100, 200)));
             double paid = start - city.Treasury.Balance;
-            Assert.AreEqual(1400.0, paid, 0.01);
+            Assert.AreEqual(700.0, paid, 0.01);
             double before = city.Treasury.Balance;
             Assert.AreEqual(1, city.Bulldoze(new Vec2(50, 201), 5, true));
             Assert.AreEqual(before + paid * 0.5, city.Treasury.Balance, 0.01);

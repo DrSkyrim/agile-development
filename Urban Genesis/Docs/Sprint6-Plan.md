@@ -113,7 +113,8 @@ Order rule: fix what confuses a first-time player, then show information, then p
 - [x] Cars are about 0.2 longer/wider. Real car models fitted by length.
 - [x] Traffic: trips start and end beside real homes, shops and workplaces (work: home to job, shopping: home to shop, goods: factory to shop); arrived cars park at the kerb for 20-60 s instead of vanishing; traffic follows a daily rhythm (quiet at night, peaks about 7-9 and 17-19).
 - [x] Building info shows a rough estimate of residents/jobs and weekly tax when a building is idle or just built.
-- Waiting for the team: price balancing ("cheaper everything, lower income").
+- [x] Price balancing (decided 2026-12-03): power and water infrastructure costs halved (cables $5/m, pipes $7/m, power plant $7,500, water tower $3,000, sewage outlet $2,500) so the player can't get stuck unable to afford services. Other prices unchanged for now.
+- Decided 2026-12-03: the zoom-out road bug is treated as a known quirk and ignored unless a tester sends details.
 - Nothing here has been run in the engine yet (compile + 208 unit tests only).
 
 ## Still open

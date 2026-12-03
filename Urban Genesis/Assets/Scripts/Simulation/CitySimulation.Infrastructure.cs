@@ -145,9 +145,9 @@ namespace UrbanGenesis.Simulation
         {
             switch (shape)
             {
-                case BuildingShape.PowerPlant: return 15000.0;
-                case BuildingShape.WaterTower: return 6000.0;
-                case BuildingShape.SewageOutlet: return 5000.0;
+                case BuildingShape.PowerPlant: return 7500.0;
+                case BuildingShape.WaterTower: return 3000.0;
+                case BuildingShape.SewageOutlet: return 2500.0;
                 case BuildingShape.Hospital: return 12000.0;
                 case BuildingShape.PoliceStation: return 8000.0;
                 case BuildingShape.FireStation: return 8000.0;
