@@ -134,7 +134,7 @@ Source: UX_2 (Mohamed Gamal, 01.12.2026). Decisions: item 1 (building in rows be
 - Sound metas are committed. Large radio WAVs (11 MB) are loaded fully, switch them to "Streaming" in the import settings if memory matters.
 - Not tested in the engine yet (compile + 213 unit tests only).
 
-- [x] (2026-12-07) Ground: no grid lines, grass a bit darker. Builds: Urban Genesis > Build menu makes a desktop .exe with all assets and a web build with box models (see Builds.md). Not run yet.
+- [x] (2026-12-07) Ground: no grid lines, grass a bit darker. Builds: Urban Genesis > Build menu makes a desktop .exe with all assets and a web build with box models and all the music (see Builds.md). Not run yet.
 
 ## Still open
 

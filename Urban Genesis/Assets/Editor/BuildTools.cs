@@ -10,7 +10,7 @@ namespace UrbanGenesis.EditorTools
     /// <summary>
     /// One-click builds from the Urban Genesis menu:
     ///   Windows desktop: everything (real models, textures, sounds).
-    ///   Web (WebGL): the plain box buildings and no radio, so the download stays small. The heavy folders are moved out of the way for
+    ///   Web (WebGL): the plain box buildings (all music and sounds stay), so the download stays smaller. The heavy folders are moved out of the way for
     ///   the build and put back afterwards (the game falls back to box models when a model is missing).
     /// Builds go to the Builds folder next to Assets. From a command line: -executeMethod UrbanGenesis.EditorTools.BuildTools.BuildWindows (or BuildWeb).
     /// </summary>
@@ -20,8 +20,8 @@ namespace UrbanGenesis.EditorTools
         private const string ParkFolder = "Assets/" + ParkFolderName;
         private const string RunningKey = "UrbanGenesis.WebBuildRunning";
 
-        // Folders that stay out of the web build (relative to the project).
-        private static readonly string[] WebExcluded = { "Assets/Resources/OBJECTS", "Assets/Resources/SOUNDS/Radio" };
+        // Folders that stay out of the web build (only the heavy models; music and sounds stay in) (relative to the project).
+        private static readonly string[] WebExcluded = { "Assets/Resources/OBJECTS" };
 
         [MenuItem("Urban Genesis/Build/Windows desktop (.exe, all assets)")]
         public static void BuildWindows()
@@ -123,7 +123,7 @@ namespace UrbanGenesis.EditorTools
             AssetDatabase.Refresh();
         }
 
-        /// <summary>Puts the models and radio back if a web build was interrupted before it could.</summary>
+        /// <summary>Puts the models back if a web build was interrupted before it could.</summary>
         [MenuItem("Urban Genesis/Build/Restore assets moved for a web build")]
         public static void RestoreParked()
         {
