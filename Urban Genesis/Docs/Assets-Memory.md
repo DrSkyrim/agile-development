@@ -45,8 +45,8 @@ Put a seamless grass/ground picture at `Assets/Resources/Textures/Ground.png` (o
 |---|---|---|
 | Main Menu | 767856 sunixmuz bizarre-place (mp3) | main menu music |
 | Radio | 822361 denispavlovmusic smooth-jazz-loop 80bpm (wav), 859695 madgravitystudio jazz-me (wav) | in-game radio (off by default) |
-| Factory Selection | u_f1ee7vf7na factory-ambience (mp3) | cue when the industrial zone tool is picked |
+| Factory Selection | u_f1ee7vf7na factory-ambience (mp3) | cue when a built industrial building is clicked |
 | Road Construction | freesound_community road-works (mp3) | cue when a road is laid |
-| School selection | kids-and-students-play-in-the-school (mp3) | cue when the school tool is picked |
+| School selection | kids-and-students-play-in-the-school (mp3) | cue when a built school is clicked |
 
-Credits needed for the CC-BY track (sunixmuz, "bizarre place"). Check the licences of the others before publishing.
+Credit line (required by the author for the menu track, shown in the main menu): "Music by SunixMuz, licensed under CC BY" (https://www.youtube.com/@SunixMuz). The track may be used in games, commercial or not, but not redistributed on its own. Other sounds need no credit. Cues play when a built factory (industrial building) or school is clicked, and when a road is laid.

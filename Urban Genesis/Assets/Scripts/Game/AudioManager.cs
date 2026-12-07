@@ -6,7 +6,7 @@ namespace UrbanGenesis.Game
 {
     /// <summary>
     /// All sound: the main menu music, the in-game radio (off until the player turns it on) and short sound cues
-    /// that play when the player picks a factory zone, picks a school or lays a road. Clips live in
+    /// that play when the player clicks a factory or a school they have built, or lays a road. Clips live in
     /// Resources/SOUNDS (one folder per use); a missing folder or clip is simply silent.
     /// </summary>
     public sealed class AudioManager : MonoBehaviour
@@ -28,9 +28,7 @@ namespace UrbanGenesis.Game
         // Watching the game (set by CityGame while a city is open).
         private ToolController tools;
         private CitySimulation sim;
-        private ToolType lastTool = ToolType.None;
-        private BuildingShape lastFacility;
-        private ZoneType lastZone;
+        private Building lastPicked;
         private int lastSegments = -1;
 
         /// <summary>True while the radio is playing. It always starts off.</summary>
@@ -163,7 +161,7 @@ namespace UrbanGenesis.Game
         {
             tools = toolController;
             sim = simulation;
-            lastTool = ToolType.None;
+            lastPicked = null;
             lastSegments = simulation != null ? simulation.Roads.SegmentCount : -1;
             if (simulation == null) { SetRadio(false); }
         }
@@ -182,13 +180,15 @@ namespace UrbanGenesis.Game
 
             if (tools == null || sim == null) { return; }
             ToolType tool = tools.CurrentTool;
-            if (tool != lastTool || tools.FacilityShape != lastFacility || tools.CurrentZone != lastZone)
+            Building picked = tools.PinnedBuilding;
+            if (picked != lastPicked)
             {
-                if (tool == ToolType.ZoneIndustrial && lastTool != ToolType.ZoneIndustrial) { Cue("Factory Selection"); }
-                else if (tool == ToolType.Facility && tools.FacilityShape == BuildingShape.School && (lastTool != ToolType.Facility || lastFacility != BuildingShape.School)) { Cue("School selection"); }
-                lastTool = tool;
-                lastFacility = tools.FacilityShape;
-                lastZone = tools.CurrentZone;
+                lastPicked = picked;
+                if (picked != null)
+                {
+                    if (picked.Shape == BuildingShape.School) { Cue("School selection"); }
+                    else if (picked.Zone == ZoneType.Industrial) { Cue("Factory Selection"); }
+                }
             }
 
             int segments = sim.Roads.SegmentCount;

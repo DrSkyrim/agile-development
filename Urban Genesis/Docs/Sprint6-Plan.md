@@ -130,8 +130,8 @@ Source: UX_2 (Mohamed Gamal, 01.12.2026). Decisions: item 1 (building in rows be
 - [x] 9 Milestone celebration: a big dialog that pauses time, shows the milestone, what it unlocks (with the descriptions) and the next goal. Several in a row queue up.
 - [x] 10/11 New city shows a welcome dialog (goal, how a city grows, key controls) and time stands still until it is closed. The milestone bar remains the visible goal.
 - [x] 12 Undo no longer resets tool settings (brush size, road type and mode, upgrade type, facility, cable kind, fill mode).
-- [x] Sound (files in Resources/SOUNDS): main menu music; a radio (off by default, button on the left, right-click it for the next of the two tracks); a cue when you pick the industrial zone (factory), pick a school, and when a road is laid (road works). New "Sound volume" setting. Clips are looked up by folder, so files can be swapped without code changes.
-- Unity will create .meta files for the sound files; commit them when they show up. Large radio WAVs (11 MB) are loaded fully, switch them to "Streaming" in the import settings if memory matters.
+- [x] Sound (files in Resources/SOUNDS): main menu music; a radio (off by default, button on the left, right-click it for the next of the two tracks); a cue when you click a built industrial building (factory sound) or a built school (school sound), and when a road is laid (road works). New "Sound volume" setting. Clips are looked up by folder, so files can be swapped without code changes.
+- Sound metas are committed. Large radio WAVs (11 MB) are loaded fully, switch them to "Streaming" in the import settings if memory matters.
 - Not tested in the engine yet (compile + 213 unit tests only).
 
 ## Still open

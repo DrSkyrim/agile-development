@@ -34,4 +34,4 @@ Tick each item in the engine. Start a NEW city for the housing and job checks (o
 - [ ] Reach 100 residents: milestone dialog pauses time, lists the hospital, Continue resumes at the old speed.
 - [ ] Change the brush size, then press Ctrl+Z: the brush size stays.
 - [ ] Main menu music plays; stops when a city starts. Radio is off in every new session; the radio button turns it on, right-click skips to the other track.
-- [ ] Industrial zone tool, school tool and laying a road each play their sound for a few seconds. Settings > Sound volume changes loudness (0% = silent).
+- [ ] Clicking a built industrial building or a built school plays its sound for a few seconds; laying a road plays the road works. Settings > Sound volume changes loudness (0% = silent).
