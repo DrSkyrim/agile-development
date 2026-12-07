@@ -427,8 +427,7 @@ namespace UrbanGenesis.Game
             {
                 for (int x = 0; x < size; x++)
                 {
-                    bool line = x == 0 || y == 0;
-                    pixels[y * size + x] = line ? CityPalette.GroundLine : CityPalette.Ground;
+                    pixels[y * size + x] = CityPalette.Ground;
                 }
             }
 

@@ -7,8 +7,8 @@ namespace UrbanGenesis.Game
     public static class CityPalette
     {
         // Ground and roads
-        public static readonly Color32 Ground = new Color32(140, 152, 128, 255);
-        public static readonly Color32 GroundLine = new Color32(129, 141, 118, 255);
+        public static readonly Color32 Ground = new Color32(112, 130, 98, 255);
+        public static readonly Color32 GroundLine = new Color32(104, 121, 91, 255);
         public static readonly Color32 Road = new Color32(52, 52, 58, 255);
         public static readonly Color32 Median = new Color32(34, 36, 44, 255);
         public static readonly Color32 Avenue = new Color32(56, 59, 70, 255);

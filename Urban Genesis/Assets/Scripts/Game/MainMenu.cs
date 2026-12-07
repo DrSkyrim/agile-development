@@ -71,7 +71,7 @@ namespace UrbanGenesis.Game
             buttons.Add(MenuUi.Button("Load game", "save", false, ShowSlots, SaveStore.AnyExists));
             buttons.Add(MenuUi.Button("New city", "plus", save == null, newCity));
             buttons.Add(MenuUi.Button("Settings", "settings-2", false, () => SettingsPanel.Fill(buttons, ShowMain)));
-            buttons.Add(MenuUi.Button("Quit", "minus", false, Quit));
+            if (Application.platform != RuntimePlatform.WebGLPlayer) { buttons.Add(MenuUi.Button("Quit", "minus", false, Quit)); }
             Label credit = MenuUi.Text("Menu music by SunixMuz, licensed under CC BY", "ug-menu-note", MenuUi.Weight.Regular);
             credit.style.marginTop = 14;
             buttons.Add(credit);

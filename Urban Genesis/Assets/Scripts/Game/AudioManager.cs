@@ -31,6 +31,9 @@ namespace UrbanGenesis.Game
         private Building lastPicked;
         private int lastSegments = -1;
 
+        /// <summary>False when the build has no radio tracks (the web build leaves them out).</summary>
+        public bool HasRadio { get { return radioTracks.Length > 0; } }
+
         /// <summary>True while the radio is playing. It always starts off.</summary>
         public bool RadioOn { get; private set; }
 

@@ -110,7 +110,7 @@ namespace UrbanGenesis.Game
                 menu.Add(overviewButton);
             }
 
-            if (menu != null && AudioManager.Instance != null)
+            if (menu != null && AudioManager.Instance != null && AudioManager.Instance.HasRadio)
             {
                 radioButton = IconButton("radio", false, ToggleRadio, "Radio: off. Click to tune in; right-click for the next track.");
                 radioButton.style.marginTop = 6;
