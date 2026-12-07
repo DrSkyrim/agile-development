@@ -13,6 +13,7 @@ namespace UrbanGenesis.Game
 
         private void Start()
         {
+            AudioManager.Ensure(transform);
             menu = new GameObject("Main Menu").AddComponent<MainMenu>();
             menu.transform.SetParent(transform, false);
             ShowMenu();
@@ -20,6 +21,7 @@ namespace UrbanGenesis.Game
 
         private void ShowMenu()
         {
+            if (AudioManager.Instance != null) { AudioManager.Instance.Watch(null, null); AudioManager.Instance.SetMenuMusic(true); }
             menu.Show(() => StartCity(null, 0), LoadSlot);
         }
 
@@ -40,6 +42,7 @@ namespace UrbanGenesis.Game
         private void StartCity(SaveGame save, int slot)
         {
             menu.Hide();
+            if (AudioManager.Instance != null) { AudioManager.Instance.SetMenuMusic(false); }
             var go = new GameObject("Urban Genesis City");
             go.transform.SetParent(transform, false);
             city = go.AddComponent<CityGame>();

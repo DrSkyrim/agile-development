@@ -14,6 +14,7 @@ namespace UrbanGenesis.Game
         private const string EdgeScrollKey = "ug.edgeScrolling";
         private const string CameraSpeedKey = "ug.cameraSpeedIndex";
         private const string UiScaleKey = "ug.uiScaleIndex";
+        private const string VolumeKey = "ug.volumeStep";
 
         public static readonly float[] CameraSpeeds = { 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f };
         public static readonly float[] UiScales = { 0.8f, 0.9f, 1f, 1.1f, 1.25f, 1.5f };
@@ -23,6 +24,29 @@ namespace UrbanGenesis.Game
         private static int cameraSpeedIndex = -1;
         private static int uiScaleIndex = -1;
         private static int edgeScrolling = -1;
+        private static int volumeStep = -1;
+
+        /// <summary>Sound volume in tenths (0 to 10).</summary>
+        private static int VolumeStep
+        {
+            get
+            {
+                if (volumeStep < 0) { volumeStep = Mathf.Clamp(PlayerPrefs.GetInt(VolumeKey, 7), 0, 10); }
+                return volumeStep;
+            }
+        }
+
+        /// <summary>Master volume of music, radio and sound cues (0 to 1).</summary>
+        public static float Volume { get { return VolumeStep / 10f; } }
+
+        public static void StepVolume(int direction)
+        {
+            volumeStep = Mathf.Clamp(VolumeStep + direction, 0, 10);
+            PlayerPrefs.SetInt(VolumeKey, volumeStep);
+            Commit();
+        }
+
+        public static bool CanStepVolume(int direction) { int v = VolumeStep + direction; return v >= 0 && v <= 10; }
 
         /// <summary>Raised after any option changed.</summary>
         public static event Action Changed;
@@ -86,6 +110,8 @@ namespace UrbanGenesis.Game
             edgeScrolling = 1;
             cameraSpeedIndex = DefaultIndex;
             uiScaleIndex = DefaultIndex;
+            volumeStep = 7;
+            PlayerPrefs.SetInt(VolumeKey, 7);
             PlayerPrefs.SetInt(EdgeScrollKey, 1);
             PlayerPrefs.SetInt(CameraSpeedKey, DefaultIndex);
             PlayerPrefs.SetInt(UiScaleKey, DefaultIndex);

@@ -232,6 +232,8 @@ namespace UrbanGenesis.Game
             CurrentTool = tool;
             liveText = "";
             InspectText = "";
+            PinnedBuilding = null;
+            PinnedText = "";
             HidePreview();
             cityRenderer.SetLotGridVisible(IsBrushTool);
         }
@@ -272,6 +274,109 @@ namespace UrbanGenesis.Game
             shownBrush = -1f;
         }
 
+
+        // ------------------------------------------------------------ settings kept across undo
+
+        /// <summary>The player's tool choices (brush size, road type...), so Undo can rebuild the city without resetting them.</summary>
+        public struct Settings
+        {
+            public float Brush;
+            public RoadMode Mode;
+            public RoadType Road;
+            public RoadType Upgrade;
+            public BuildingShape Facility;
+            public UtilityKind Utility;
+            public bool Fill;
+        }
+
+        public Settings CaptureSettings()
+        {
+            return new Settings { Brush = BrushRadius, Mode = RoadMode, Road = RoadType, Upgrade = UpgradeType, Facility = FacilityShape, Utility = UtilityKind, Fill = FillMode };
+        }
+
+        public void RestoreSettings(Settings s)
+        {
+            BrushRadius = s.Brush;
+            shownBrush = -1f;
+            SetRoadMode(s.Mode);
+            SetRoadType(s.Road);
+            SetUpgradeType(s.Upgrade);
+            FacilityShape = s.Facility;
+            UtilityKind = s.Utility;
+            SetFillMode(s.Fill);
+        }
+
+        /// <summary>The zone the current tool paints (None for other tools).</summary>
+        public ZoneType CurrentZone { get { return ZoneForTool(CurrentTool); } }
+
+        // ------------------------------------------------------------ clicking a building
+
+        /// <summary>The building the player clicked (with no tool or the Inspect tool); its details and a Demolish button show in the HUD.</summary>
+        public Building PinnedBuilding { get; private set; }
+
+        /// <summary>Details of the pinned building, kept up to date (empty when nothing is pinned).</summary>
+        public string PinnedText { get; private set; } = "";
+
+        private Vector2 pressAt;
+        private bool pressCounts;
+
+        public void ClearPin()
+        {
+            if (PinnedBuilding == null) { return; }
+            PinnedBuilding = null;
+            PinnedText = "";
+            HidePreview();
+        }
+
+        private void HandleSelectClick(Mouse mouse)
+        {
+            Vector2 pointer = mouse.position.ReadValue();
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                pressAt = pointer;
+                pressCounts = hud == null || !hud.ContainsScreenPoint(pointer);
+            }
+
+            if (mouse.leftButton.wasReleasedThisFrame && pressCounts)
+            {
+                pressCounts = false;
+                if ((pointer - pressAt).magnitude <= 6f)
+                {
+                    Vec2 ground;
+                    Building b;
+                    if (TryPick(pointer, out ground) && sim.TryGetBuildingAt(ground, out b))
+                    {
+                        PinnedBuilding = b;
+                        cityRenderer.BeginPreview();
+                        cityRenderer.PreviewQuad(b.Footprint, CityPalette.PreviewValid);
+                        cityRenderer.EndPreview();
+                    }
+                    else
+                    {
+                        ClearPin();
+                    }
+                }
+            }
+
+            if (PinnedBuilding != null)
+            {
+                if (sim.GetBuilding(PinnedBuilding.Id) != PinnedBuilding) { ClearPin(); }
+                else { PinnedText = Inspector.DescribeBuilding(sim, PinnedBuilding, Traffic); }
+            }
+        }
+
+        /// <summary>Demolishes the pinned building (civic buildings give half their price back).</summary>
+        public void DemolishPinned()
+        {
+            Building b = PinnedBuilding;
+            if (b == null) { return; }
+            AnnounceChange();
+            int changed = sim.Bulldoze(b.Center, 1.0, false);
+            ClearPin();
+            if (changed == 0) { DiscardChange(); ShowResult("That building could not be demolished."); }
+            else { ShowResult("Building demolished."); }
+        }
+
         public static string ToolLabel(ToolType tool)
         {
             switch (tool)
@@ -304,6 +409,7 @@ namespace UrbanGenesis.Game
 
             if (keyboard.escapeKey.wasPressedThisFrame)
             {
+                if (PinnedBuilding != null) { ClearPin(); EscapeUsedFrame = Time.frameCount; }
                 if (roadBusy || painting || CurrentTool != ToolType.None)
                 {
                     EscapeUsedFrame = Time.frameCount;
@@ -335,6 +441,7 @@ namespace UrbanGenesis.Game
 
             if (CurrentTool == ToolType.None)
             {
+                HandleSelectClick(mouse);
                 return;
             }
 
@@ -360,6 +467,7 @@ namespace UrbanGenesis.Game
             else if (CurrentTool == ToolType.Inspect)
             {
                 UpdateInspect(onMap, ground);
+                HandleSelectClick(mouse);
             }
             else if (CurrentTool == ToolType.Facility)
             {

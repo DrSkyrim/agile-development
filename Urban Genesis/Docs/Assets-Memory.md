@@ -38,3 +38,15 @@ School (still a block model), ambulance/police car/fire truck/school bus, long a
 Put a seamless grass/ground picture at `Assets/Resources/Textures/Ground.png` (or .jpg, tileable, e.g. 1024x1024). The game uses it for the ground automatically (one repeat covers 24 m, change `CustomGroundTileMetres` in CityRenderer to resize). Without it the plain green grid is used.
 ## Road model
 `Plane.004` in Assets_1 is a flat 200x200 plane whose texture is a plain grey tile with edge lines (region of the Material_1 diffuse map). Roads are drawn by code with lane markings, so it is not used.
+
+## Sounds (Resources/SOUNDS, added 2026-12-07)
+
+| Folder | File | Used for |
+|---|---|---|
+| Main Menu | 767856 sunixmuz bizarre-place (mp3) | main menu music |
+| Radio | 822361 denispavlovmusic smooth-jazz-loop 80bpm (wav), 859695 madgravitystudio jazz-me (wav) | in-game radio (off by default) |
+| Factory Selection | u_f1ee7vf7na factory-ambience (mp3) | cue when the industrial zone tool is picked |
+| Road Construction | freesound_community road-works (mp3) | cue when a road is laid |
+| School selection | kids-and-students-play-in-the-school (mp3) | cue when the school tool is picked |
+
+Credits needed for the CC-BY track (sunixmuz, "bizarre place"). Check the licences of the others before publishing.

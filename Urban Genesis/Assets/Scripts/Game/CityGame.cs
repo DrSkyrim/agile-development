@@ -100,6 +100,7 @@ namespace UrbanGenesis.Game
             gameStart = save != null && save.StartDateTicks > 0 ? new DateTime(save.StartDateTicks) : DateTime.Today.AddHours(9);
             hud.GameStart = gameStart;
             hud.Init(Simulation, Clock, tools, rig, CityName);
+            if (AudioManager.Instance != null) { AudioManager.Instance.Watch(tools, Simulation); }
 
             pauseMenu = CreateChild<PauseMenu>("Pause Menu");
             pauseMenu.Init(this, tools);
@@ -130,6 +131,8 @@ namespace UrbanGenesis.Game
                     rig.FocusOn((float)meet.X, (float)meet.Y);
                     hud.Notify("A highway from the outside world reaches your city. Build roads out from its end.", 8f);
                 }
+
+                hud.ShowWelcome();
             }
             else
             {
@@ -191,6 +194,7 @@ namespace UrbanGenesis.Game
             target.CameraDistance = view.CameraDistance;
             target.SpeedLevel = Clock.SpeedLevel;
             ToolType tool = tools.CurrentTool;
+            ToolController.Settings settings = tools.CaptureSettings();
 
             rebuilding = true;
             Simulation = null;
@@ -199,13 +203,14 @@ namespace UrbanGenesis.Game
                 Destroy(transform.GetChild(i).gameObject);
             }
 
-            StartCoroutine(Rebuild(target, notice, tool));
+            StartCoroutine(Rebuild(target, notice, tool, settings));
         }
 
-        private IEnumerator Rebuild(SaveGame target, string notice, ToolType tool)
+        private IEnumerator Rebuild(SaveGame target, string notice, ToolType tool, ToolController.Settings settings)
         {
             yield return null; // let the old objects go first
             Begin(target, notice);
+            tools.RestoreSettings(settings);
             tools.SetTool(tool);
             rebuilding = false;
         }

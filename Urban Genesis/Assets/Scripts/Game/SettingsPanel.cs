@@ -33,6 +33,11 @@ namespace UrbanGenesis.Game
                 Value(GameSettings.Percent(GameSettings.UiScale)),
                 Chip("+", GameSettings.CanStepUiScale(1), () => { GameSettings.StepUiScale(1); refresh(); })));
 
+            container.Add(Row("Sound volume", "Music, radio and sound effects",
+                Chip("−", GameSettings.CanStepVolume(-1), () => { GameSettings.StepVolume(-1); refresh(); }),
+                Value(GameSettings.Percent(GameSettings.Volume)),
+                Chip("+", GameSettings.CanStepVolume(1), () => { GameSettings.StepVolume(1); refresh(); })));
+
             var space = new VisualElement();
             space.style.height = 10;
             container.Add(space);

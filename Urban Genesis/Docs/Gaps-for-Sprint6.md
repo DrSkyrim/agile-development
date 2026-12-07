@@ -73,3 +73,7 @@ Not done
 
 Done: bridges, free-form cables, curved auto-connect, off-map highway, service icons, job rebalance, resident cut, faster speed, Esc closes panels, bigger cars, traffic endpoints / parking / daily rhythm, idle-building estimate. See Sprint6-E-TestChecklist.md.
 Decided 2026-12-03: utility prices halved; zoom-out road bug ignored (no details). Still open: day/night and sound, missing models (school, emergency vehicles, school bus, long truck), ground texture file, intersection-closure wishlist.
+
+## Update 2026-12-07
+
+Done: second UX evaluation items (see Sprint6-Plan.md), sound and radio. Still open: day/night, missing models, ground texture file, intersection-closure wishlist, real-time test of everything in the engine.

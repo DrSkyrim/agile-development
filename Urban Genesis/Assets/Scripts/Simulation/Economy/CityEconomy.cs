@@ -164,6 +164,33 @@ namespace UrbanGenesis.Simulation
             }
         }
 
+
+        /// <summary>Why new buildings of a zone are not growing right now, in plain words. Empty when the city wants more of it.</summary>
+        public string GrowthBlocker(ZoneType zone)
+        {
+            if (DemandFor(zone) >= 0.12) { return ""; }
+            EconomySnapshot s = Snapshot;
+            switch (zone)
+            {
+                case ZoneType.Residential:
+                case ZoneType.DenseResidential:
+                    if (s.Workers > 0.0 && s.UnemploymentRate > 0.15)
+                    {
+                        return "No new homes will grow right now: " + (int)Math.Round(s.Unemployed) + " residents have no job yet. Zone commercial or industrial land first.";
+                    }
+
+                    return "No new homes will grow right now: there are no free jobs for newcomers. Zone more commercial or industrial land.";
+                case ZoneType.Commercial:
+                    if (s.GoodsDemand > 0.0 && s.GoodsSatisfaction < 0.7) { return "No new shops will grow right now: the shops you have are short of goods. Zone industrial land connected by road."; }
+                    return "No new shops will grow right now: the shops you have already serve everyone. More homes would bring more customers.";
+                case ZoneType.Industrial:
+                    if (s.GoodsSupply > 0.0 && s.GoodsSurplusShare > 0.3) { return "No new factories will grow right now: the goods you make are not selling. Zone more commercial land."; }
+                    return "No new factories will grow right now: the city has enough industry for its shops and workers.";
+                default:
+                    return "";
+            }
+        }
+
         /// <summary>What a building gets from the city, or null if it has not been through an update yet.</summary>
         public BuildingEconomy StatusOf(Building building)
         {

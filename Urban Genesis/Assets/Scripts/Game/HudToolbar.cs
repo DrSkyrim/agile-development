@@ -17,7 +17,7 @@ namespace UrbanGenesis.Game
     /// The whole element tree is created from code and styled by <c>Resources/UI/UrbanGenesis.uss</c>, so no scene
     /// setup is needed. The class keeps its old name because the camera and tools ask it whether the pointer is over the UI.
     /// </summary>
-    public sealed class HudToolbar : MonoBehaviour
+    public sealed partial class HudToolbar : MonoBehaviour
     {
         private const float StatsRefreshSeconds = 0.25f;
         private const string IconFolder = "UI/Icons/";
@@ -492,6 +492,7 @@ namespace UrbanGenesis.Game
             BuildSummary();
             BuildMinimap();
             BuildLog();
+            BuildExtraPanels();
             BuildTooltip();
 
             built = true;
@@ -738,6 +739,7 @@ namespace UrbanGenesis.Game
         /// <summary>Closes the notification log or the help panel if one is open (Esc). Returns true when something was closed.</summary>
         public bool CloseOpenPanel()
         {
+            if (CloseExtraPanels()) { return true; }
             if (LogOpen) { ToggleLog(); return true; }
             if (helpPanel != null && helpPanel.resolvedStyle.display != DisplayStyle.None)
             {
@@ -1349,9 +1351,13 @@ namespace UrbanGenesis.Game
             date.Add(dateLabel);
             date.Add(timeLabel);
             date.style.marginRight = 12;
-            date.style.minWidth = 75;
+            date.style.minWidth = 110;
             clockGroup.Add(date);
 
+            VisualElement slower = IconButton("fast-forward", true, () => clock.SetSpeedLevel(clock.IsPaused ? 0 : Mathf.Max(1, clock.SpeedLevel - 1)), "Slower (one speed step down)");
+            slower.style.rotate = new Rotate(Angle.Degrees(180f));
+            slower.style.marginRight = 2;
+            clockGroup.Add(slower);
             pauseButton = IconButton("pause", true, () => clock.SetSpeedLevel(0), "Pause (Space)");
             playButton = IconButton("play", true, () => clock.SetSpeedLevel(Mathf.Max(1, lastRunningSpeed)), "Play (Space)");
             var speed = new VisualElement();
@@ -1361,7 +1367,7 @@ namespace UrbanGenesis.Game
             speedLabel.style.fontSize = 11;
             speed.Add(speedLabel);
             speed.RegisterCallback<ClickEvent>(e => CycleSpeed());
-            Tip(speed, "Game speed: click to change it (the number is how many times faster than normal)");
+            Tip(speed, "Game speed: click to cycle 1x, 3x, 8x. Use the arrows beside it to go slower or faster. The clock also says when time is paused.");
             VisualElement fast = IconButton("fast-forward", true, () => clock.SetSpeedLevel(Mathf.Min(TickClock.MaxSpeedLevel, Mathf.Max(1, clock.SpeedLevel) + (clock.IsPaused ? 0 : 1))), "Faster");
             pauseButton.style.marginRight = 2;
             playButton.style.marginRight = 2;
@@ -1598,8 +1604,10 @@ namespace UrbanGenesis.Game
             // Clock
             DateTime now = StartDate.AddMinutes(sim.TickCount * GameTime.MinutesPerTick);
             SetText(dateLabel, now.ToString("d MMM yyyy", CultureInfo.InvariantCulture));
-            SetText(timeLabel, now.ToString("HH:mm", CultureInfo.InvariantCulture));
-            SetText(speedLabel, (clock.IsPaused ? Mathf.Max(1, lastRunningSpeed) : clock.SpeedLevel) + "×");
+            double shownSpeed = TickClock.MultiplierOf(clock.IsPaused ? Mathf.Max(1, lastRunningSpeed) : clock.SpeedLevel);
+            SetText(timeLabel, now.ToString("HH:mm", CultureInfo.InvariantCulture) + (clock.IsPaused ? "  PAUSED" : shownSpeed > 1.0 ? "  " + shownSpeed.ToString("0") + "×" : ""));
+            timeLabel.EnableInClassList("ug-text--accent", clock.IsPaused || shownSpeed > 1.0);
+            SetText(speedLabel, shownSpeed.ToString("0") + "×");
             SetOn(pauseButton, "ug-btn--paused", clock.IsPaused);
             SetOn(playButton, "ug-btn--on", !clock.IsPaused);
 
@@ -1693,6 +1701,7 @@ namespace UrbanGenesis.Game
 
             UpdateInspect();
             UpdateSummary();
+            RefreshExtraPanels();
             RefreshMinimap();
             RefreshTooltip();
 

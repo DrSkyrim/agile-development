@@ -292,8 +292,13 @@ namespace UrbanGenesis.Simulation
                 }
 
                 RaiseEvent(text);
+                Action<int> reached = MilestoneReached;
+                if (reached != null) { reached(index); }
             }
         }
+
+        /// <summary>Raised when the city passes a population milestone (the index into <see cref="CityMilestones.Targets"/>).</summary>
+        public event Action<int> MilestoneReached;
 
         // ------------------------------------------------------------ river
 

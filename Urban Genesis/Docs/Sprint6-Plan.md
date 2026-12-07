@@ -118,6 +118,22 @@ Order rule: fix what confuses a first-time player, then show information, then p
 - Decided 2026-12-03: the zoom-out road bug is treated as a known quirk and ignored unless a tester sends details.
 - Nothing here has been run in the engine yet (compile + 208 unit tests only).
 
+## Second UX evaluation + sound (branch feature/sprint-6-e, 2026-12-07)
+
+Source: UX_2 (Mohamed Gamal, 01.12.2026). Decisions: item 1 (building in rows behind the first) is a user mistake, buildings can use all four rows, no change; item 5 (factory placement) ignored, only the required services restrict; item 7 kept small.
+
+- [x] 2/4 Time: a "slower" arrow next to pause/play/faster. The clock shows PAUSED or the speed (3x, 8x) beside the time, and the speed button shows the real multiplier (it used to show the level number).
+- [x] 3 City overview: new button on the left (chart icon): population, residential buildings and housing, working age / employed / unemployed, jobs filled and empty, shops and goods, treasury, weekly income / upkeep / net, and the next advice. Esc closes it.
+- [x] 6 Why can't I build: choosing a zone tool shows a zone card with the demand and, when demand is almost zero, the reason ("no new homes: 40 residents have no job yet, zone commercial or industrial first").
+- [x] 7 Zone card (same card): lists every building the zone grows with its size in plots, residents or jobs, rough tax per week, what it needs (power, water, sewage, road). Zoning stays free and buildings still grow by themselves.
+- [x] 8 Clicking a building (no tool, or Inspect) opens its details with Demolish and Close buttons. Esc closes it.
+- [x] 9 Milestone celebration: a big dialog that pauses time, shows the milestone, what it unlocks (with the descriptions) and the next goal. Several in a row queue up.
+- [x] 10/11 New city shows a welcome dialog (goal, how a city grows, key controls) and time stands still until it is closed. The milestone bar remains the visible goal.
+- [x] 12 Undo no longer resets tool settings (brush size, road type and mode, upgrade type, facility, cable kind, fill mode).
+- [x] Sound (files in Resources/SOUNDS): main menu music; a radio (off by default, button on the left, right-click it for the next of the two tracks); a cue when you pick the industrial zone (factory), pick a school, and when a road is laid (road works). New "Sound volume" setting. Clips are looked up by folder, so files can be swapped without code changes.
+- Unity will create .meta files for the sound files; commit them when they show up. Large radio WAVs (11 MB) are loaded fully, switch them to "Streaming" in the import settings if memory matters.
+- Not tested in the engine yet (compile + 213 unit tests only).
+
 ## Still open
 
 - Wishlist, for later consultation: should building a new road that creates an intersection (splitting an existing road) close that road for a few days? Not decided; ask the team before building it.

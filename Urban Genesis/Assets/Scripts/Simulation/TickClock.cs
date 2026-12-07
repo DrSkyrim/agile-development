@@ -22,6 +22,9 @@ namespace UrbanGenesis.Simulation
         /// <summary>0 = paused, 1 = normal, 2 = fast, 3 = fastest.</summary>
         public int SpeedLevel { get; private set; }
 
+        /// <summary>How many times faster than normal a speed level runs (level 0 is paused).</summary>
+        public static double MultiplierOf(int level) { return SpeedMultipliers[Math.Max(0, Math.Min(level, SpeedMultipliers.Length - 1))]; }
+
         public static int MaxSpeedLevel { get { return SpeedMultipliers.Length - 1; } }
         /// <summary>How many times faster than normal the game runs now (0 when paused).</summary>
         public double SpeedMultiplier { get { return SpeedMultipliers[SpeedLevel]; } }
