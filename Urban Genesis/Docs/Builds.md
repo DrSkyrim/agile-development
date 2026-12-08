@@ -18,3 +18,5 @@ Web differences: no Quit button, saves go to the browser's storage (clearing sit
 - Do NOT double-click `index.html`: browsers refuse to load the game data from a file on disk ("failed to load ... .data"). Test it through a local server, for example `python -m http.server 8000` inside `Builds/Web` and open http://localhost:8000, or just upload it.
 - itch.io: zip the CONTENTS of `Builds/Web` (so `index.html` is at the top of the zip, not inside a folder), upload it, tick "This file will be played in the browser", and set the viewport to 1280x720 or larger. Tick "SharedArrayBuffer support" only if asked; it is not needed.
 - Each web build empties `Builds/Web` first, so old files cannot get mixed in.
+
+Note: the project's WebGL compression is now set to "Disabled" in Project Settings (it was Brotli, which fails with "Unable to parse Build/....framework.js.br" on a plain local server and on some hosts). If you build from Unity's own Build window instead of the Urban Genesis menu, you get the same uncompressed files, but ALL assets (the models are included, the build is much bigger). For the web version always use Urban Genesis > Build > Web.
