@@ -90,7 +90,10 @@ namespace UrbanGenesis.Game
             modal.style.display = DisplayStyle.None;
             modalCard = new VisualElement();
             modalCard.AddToClassList("ug-panel");
-            modalCard.style.width = 460;
+            modalCard.style.flexDirection = FlexDirection.Column;
+            modalCard.style.flexWrap = Wrap.NoWrap;
+            modalCard.style.width = 480;
+            modalCard.style.position = Position.Relative;
             modalCard.style.paddingLeft = 28;
             modalCard.style.paddingRight = 28;
             modalCard.style.paddingTop = 24;
