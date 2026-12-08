@@ -32,8 +32,10 @@ namespace UrbanGenesis.EditorTools
         [MenuItem("Urban Genesis/Build/Web (WebGL, box models)")]
         public static void BuildWeb()
         {
-            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
-            PlayerSettings.WebGL.decompressionFallback = true;
+            // Uncompressed files load on every host (itch.io, a local server, GitHub Pages) without special server headers.
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            PlayerSettings.WebGL.decompressionFallback = false;
+            PlayerSettings.WebGL.dataCaching = false;
             Build(BuildTarget.WebGL, BuildTargetGroup.WebGL, "Builds/Web", true);
         }
 
@@ -58,6 +60,7 @@ namespace UrbanGenesis.EditorTools
             }
 
             string output = Path.GetFullPath(Path.Combine(Application.dataPath, "..", relativePath));
+            if (lean && Directory.Exists(output)) { Directory.Delete(output, true); }
             Directory.CreateDirectory(lean ? output : Path.GetDirectoryName(output));
             var parked = new List<string[]>();
             try
