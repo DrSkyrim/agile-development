@@ -14,18 +14,18 @@ namespace UrbanGenesis.Simulation
     /// </summary>
     public static class BuildingCatalog
     {
-        // Small homes only: the biggest is a two-storey building with four apartments. Residents come from Homes
+        // Small homes only, each on 2x2 to 3x3 plots (the 1x1 bungalow fills the gaps). Residents come from Homes
         // (two to four people per home), so the population grows slowly.
         private static readonly BuildingTemplate[] Residential =
         {
-            new BuildingTemplate(BuildingShape.Cottage,   ZoneType.Residential, 1, 1, 1, 2, 5.0, 1),
-            new BuildingTemplate(BuildingShape.Bungalow,  ZoneType.Residential, 1, 1, 1, 1, 3.5, 1),
-            new BuildingTemplate(BuildingShape.Chalet,    ZoneType.Residential, 1, 1, 1, 2, 1.5, 1),
-            new BuildingTemplate(BuildingShape.Villa,     ZoneType.Residential, 1, 1, 2, 2, 1.5, 1),
-            new BuildingTemplate(BuildingShape.Farmhouse, ZoneType.Residential, 1, 2, 1, 2, 1.5, 1),
-            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 2, 1, 1, 2, 3.0, 2),
-            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 3, 1, 1, 2, 1.5, 3),
-            new BuildingTemplate(BuildingShape.FourPlex,  ZoneType.Residential, 2, 1, 2, 2, 1.5, 4)
+            new BuildingTemplate(BuildingShape.Cottage,   ZoneType.Residential, 2, 2, 1, 2, 5.0, 1),
+            new BuildingTemplate(BuildingShape.Bungalow,  ZoneType.Residential, 1, 1, 1, 1, 2.0, 1),
+            new BuildingTemplate(BuildingShape.Chalet,    ZoneType.Residential, 2, 2, 1, 2, 2.0, 1),
+            new BuildingTemplate(BuildingShape.Villa,     ZoneType.Residential, 3, 3, 2, 2, 1.0, 2),
+            new BuildingTemplate(BuildingShape.Farmhouse, ZoneType.Residential, 2, 2, 1, 2, 1.5, 1),
+            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 2, 2, 1, 2, 3.0, 2),
+            new BuildingTemplate(BuildingShape.RowHouses, ZoneType.Residential, 3, 3, 1, 2, 1.0, 4),
+            new BuildingTemplate(BuildingShape.FourPlex,  ZoneType.Residential, 2, 2, 2, 2, 1.5, 4)
         };
 
         private static readonly BuildingTemplate[] Commercial =
@@ -52,6 +52,36 @@ namespace UrbanGenesis.Simulation
             new BuildingTemplate(BuildingShape.SiloYard,  ZoneType.Industrial, 2, 1, 1, 1, 2.0)
         };
 
+        private static readonly BuildingTemplate[] Dense =
+        {
+            new BuildingTemplate(BuildingShape.ApartmentBlock, ZoneType.DenseResidential, 3, 2, 5, 8, 4.0, 12),
+            new BuildingTemplate(BuildingShape.HighRise,       ZoneType.DenseResidential, 3, 3, 9, 14, 3.0, 24),
+            new BuildingTemplate(BuildingShape.ApartmentBlock, ZoneType.DenseResidential, 1, 1, 4, 6, 1.0, 4)
+        };
+
+        // Placed by the player, never grown. Floors are fixed (min = max).
+        private static readonly BuildingTemplate[] Civic =
+        {
+            new BuildingTemplate(BuildingShape.PowerPlant,    ZoneType.Civic, 3, 2, 1, 1, 1.0),
+            new BuildingTemplate(BuildingShape.WaterTower,    ZoneType.Civic, 2, 2, 1, 1, 1.0),
+            new BuildingTemplate(BuildingShape.SewageOutlet,  ZoneType.Civic, 2, 1, 1, 1, 1.0),
+            new BuildingTemplate(BuildingShape.Hospital,      ZoneType.Civic, 3, 2, 1, 1, 1.0),
+            new BuildingTemplate(BuildingShape.PoliceStation, ZoneType.Civic, 2, 1, 1, 1, 1.0),
+            new BuildingTemplate(BuildingShape.FireStation,   ZoneType.Civic, 2, 2, 1, 1, 1.0),
+            new BuildingTemplate(BuildingShape.School,        ZoneType.Civic, 3, 2, 1, 1, 1.0)
+        };
+
+        /// <summary>The template of a civic building by shape (power plant, hospital, ...).</summary>
+        public static BuildingTemplate CivicTemplate(BuildingShape shape)
+        {
+            foreach (BuildingTemplate t in Civic)
+            {
+                if (t.Shape == shape) { return t; }
+            }
+
+            return null;
+        }
+
         private static readonly BuildingTemplate[] None = new BuildingTemplate[0];
 
         public static IList<BuildingTemplate> ForZone(ZoneType zone)
@@ -61,6 +91,8 @@ namespace UrbanGenesis.Simulation
                 case ZoneType.Residential: return Residential;
                 case ZoneType.Commercial: return Commercial;
                 case ZoneType.Industrial: return Industrial;
+                case ZoneType.DenseResidential: return Dense;
+                case ZoneType.Civic: return Civic;
                 default: return None;
             }
         }
@@ -70,6 +102,8 @@ namespace UrbanGenesis.Simulation
             foreach (BuildingTemplate t in Residential) { yield return t; }
             foreach (BuildingTemplate t in Commercial) { yield return t; }
             foreach (BuildingTemplate t in Industrial) { yield return t; }
+            foreach (BuildingTemplate t in Dense) { yield return t; }
+            foreach (BuildingTemplate t in Civic) { yield return t; }
         }
 
         /// <summary>

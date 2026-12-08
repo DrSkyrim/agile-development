@@ -15,7 +15,7 @@ namespace UrbanGenesis.Simulation
     ///    touch the road, so every building has a direct connection to a road.
     ///  * Every lot a building stands on is zoned for the building's type, and buildings never overlap each other or a road.
     /// </summary>
-    public sealed class CitySimulation
+    public sealed partial class CitySimulation
     {
         public const double DefaultWorldSize = 4096.0;
 
@@ -38,12 +38,127 @@ namespace UrbanGenesis.Simulation
         private readonly List<Lot> residentialCandidates = new List<Lot>();
         private readonly List<Lot> commercialCandidates = new List<Lot>();
         private readonly List<Lot> industrialCandidates = new List<Lot>();
+        private readonly List<Lot> denseCandidates = new List<Lot>();
 
         public RoadNetwork Roads { get; private set; }
         public LotLayout Lots { get; private set; }
 
+        /// <summary>Supply, demand and trips: what the city wants and what drives growth.</summary>
+        public CityEconomy Economy { get; private set; }
+
+        /// <summary>Money: roads cost, working people pay taxes. Off until enabled.</summary>
+        public CityTreasury Treasury { get; private set; }
+
         /// <summary>Number of simulation ticks run so far.</summary>
         public int TickCount { get; private set; }
+
+        // ------------------------------------------------------------ random events
+
+        /// <summary>If true, now and then a road is closed for a day (an accident or roadworks). Off by default, so tests stay predictable.</summary>
+        public bool RandomEventsEnabled { get; set; }
+
+        /// <summary>Chance per game day that a road closes, while none is closed.</summary>
+        public double EventChancePerDay = 0.25;
+
+        /// <summary>Raised with a message for the player when something happens.</summary>
+        public event Action<string> EventHappened;
+
+        private RoadSegment closedByEvent;
+        private int reopenAtTick;
+
+        private void RaiseEvent(string message)
+        {
+            Action<string> handler = EventHappened;
+            if (handler != null) { handler(message); }
+        }
+
+        private void RunDayEvents()
+        {
+            if (TickCount % GameTime.TicksPerDay != 0)
+            {
+                return;
+            }
+
+            // Roadworks (cables and pipes) end.
+            List<int> finished = null;
+            foreach (KeyValuePair<int, int> work in worksUntil)
+            {
+                if (TickCount >= work.Value)
+                {
+                    if (finished == null) { finished = new List<int>(); }
+                    finished.Add(work.Key);
+                }
+            }
+
+            if (finished != null)
+            {
+                foreach (int id in finished)
+                {
+                    worksUntil.Remove(id);
+                    RoadSegment done = Roads.GetSegment(id);
+                    RoadType newType;
+                    if (done != null && upgradeTo.TryGetValue(id, out newType))
+                    {
+                        upgradeTo.Remove(id);
+                        done.OpenFraction = 1f;
+                        // Anything that grew back beside the old road and now stands in the way goes.
+                        foreach (Building b in BuildingsLostToUpgrade(done, newType)) { DemolishWithRefund(b); }
+                        Roads.Retype(done, newType);
+                        RefreshAround(done);
+                        Treasury.Recompute();
+                        Revision++;
+                        RaiseEvent("Roadworks finished: " + RoadSpecs.Name(newType).ToLowerInvariant() + " #" + id + " is open.");
+                    }
+                    else if (done != null)
+                    {
+                        done.OpenFraction = 1f;
+                        RaiseEvent("Roadworks finished: " + RoadSpecs.Name(done.Type).ToLowerInvariant() + " #" + id + " is open again.");
+                    }
+                }
+            }
+
+            if (!RandomEventsEnabled)
+            {
+                return;
+            }
+
+            // A closure left over from an old save has no timer: open it again.
+            foreach (RoadSegment segment in Roads.Segments)
+            {
+                if (segment != closedByEvent && segment.IsClosed && !worksUntil.ContainsKey(segment.Id)) { segment.OpenFraction = 1f; }
+            }
+
+            if (closedByEvent != null)
+            {
+                if (TickCount >= reopenAtTick)
+                {
+                    closedByEvent.OpenFraction = 1f;
+                    RaiseEvent(RoadSpecs.Name(closedByEvent.Type) + " #" + closedByEvent.Id + " is open again.");
+                    closedByEvent = null;
+                }
+            }
+            else if (TickCount >= 3 * GameTime.TicksPerDay && rng.NextDouble() < EventChancePerDay)
+            {
+                var candidates = new List<RoadSegment>();
+                foreach (RoadSegment segment in Roads.Segments)
+                {
+                    if (!segment.IsOutsideConnection && !RoadSpecs.IsHighway(segment.Type) && !worksUntil.ContainsKey(segment.Id)) { candidates.Add(segment); }
+                }
+
+                if (candidates.Count >= 4)
+                {
+                    closedByEvent = candidates[rng.Next(candidates.Count)];
+                    closedByEvent.OpenFraction = 0f;
+                    reopenAtTick = TickCount + GameTime.TicksPerDay;
+                    RaiseEvent("Accident: " + RoadSpecs.Name(closedByEvent.Type).ToLowerInvariant() + " #" + closedByEvent.Id + " is closed for a day (shown in red). Traffic finds another way, if there is one.");
+                }
+            }
+
+            if (BurningBuilding == null && TickCount >= 5 * GameTime.TicksPerDay && rng.NextDouble() < FireChancePerDay)
+            {
+                StartFire();
+            }
+        }
 
         /// <summary>Goes up every time roads, lots, zones or buildings change. Handy for "redraw if changed".</summary>
         public int Revision { get; private set; }
@@ -75,6 +190,8 @@ namespace UrbanGenesis.Simulation
             double half = worldSize * 0.5;
             Roads = new RoadNetwork(new Aabb(-half, -half, half, half));
             Lots = new LotLayout(Roads);
+            Economy = new CityEconomy(this);
+            Treasury = new CityTreasury(this);
             rng = new Random(seed);
             SpawnChance = 0.5;
             GrowthAttemptsPerZonePerTick = 2;
@@ -86,6 +203,13 @@ namespace UrbanGenesis.Simulation
         }
 
         public int BuildingCount { get { return buildings.Count; } }
+
+        /// <summary>The building with this id, or null.</summary>
+        public Building GetBuilding(int id)
+        {
+            Building b;
+            return buildings.TryGetValue(id, out b) ? b : null;
+        }
         public IEnumerable<Building> Buildings { get { return buildings.Values; } }
 
         public int CountBuildings(ZoneType zone)
@@ -130,15 +254,31 @@ namespace UrbanGenesis.Simulation
         /// a plan invalid: they are listed in <see cref="RoadPlan.Demolitions"/>, and <see cref="PlaceRoad"/> only
         /// builds over them if it is told to demolish them.
         /// </summary>
-        public RoadPlan PlanRoad(Vec2 start, Vec2? control, Vec2 end)
+        public RoadPlan PlanRoad(Vec2 start, Vec2? control, Vec2 end, RoadType type = RoadType.Street)
         {
-            RoadPlan plan = Roads.Plan(start, control, end);
+            RoadPlan plan = Roads.Plan(start, control, end, type);
             if (!plan.IsValid)
             {
                 return plan;
             }
 
-            plan.Demolitions = BuildingsOnRoad(plan.Curve);
+            plan.Demolitions = BuildingsOnRoad(plan.Curve, plan.Type);
+            plan.Cost = Treasury.RoadCost(plan.Curve.Length, plan.Type, plan.BridgeLength);
+            if (!Treasury.CanAfford(plan.Cost))
+            {
+                plan.IsValid = false;
+                plan.Error = "Not enough money: this road costs " + FormatMoney(plan.Cost) + ", you have " + FormatMoney(Treasury.Balance) + ".";
+            }
+            else
+            {
+                string unsustainable = Treasury.CheckSustainable(plan.Cost, Treasury.UpkeepPerMetreOf(plan.Type) * plan.Curve.Length);
+                if (unsustainable != null)
+                {
+                    plan.IsValid = false;
+                    plan.Error = unsustainable;
+                }
+            }
+
             return plan;
         }
 
@@ -147,6 +287,191 @@ namespace UrbanGenesis.Simulation
         /// <paramref name="demolishBuildings"/> is true, and then they are demolished first. Returns the new segment,
         /// or null if nothing was built (invalid plan, or buildings in the way and not allowed to demolish them).
         /// </summary>
+        /// <summary>Where the highway to the outside world enters the map (at <see cref="EdgeNode"/>) and where it meets the city (<see cref="CityNode"/>).</summary>
+        public sealed class OutsideConnection
+        {
+            public RoadSegment Segment { get; internal set; }
+            public RoadNode EdgeNode { get { return Segment.A; } }
+            public RoadNode CityNode { get { return Segment.B; } }
+        }
+
+        /// <summary>Raised when traffic lights are switched on or off at an intersection.</summary>
+        public event Action<RoadNode> TrafficLightsChanged;
+
+        /// <summary>Switches the traffic lights at an intersection on or off. Does nothing (and returns false) if it is not an intersection.</summary>
+        public bool SetTrafficLights(RoadNode node, bool on)
+        {
+            if (node == null || !node.CanHaveTrafficLights || node.TrafficLightsOff == !on)
+            {
+                return false;
+            }
+
+            node.TrafficLightsOff = !on;
+            Revision++;
+            Action<RoadNode> changed = TrafficLightsChanged;
+            if (changed != null)
+            {
+                changed(node);
+            }
+
+            return true;
+        }
+
+        /// <summary>Raised when lane connections change at an intersection.</summary>
+        public event Action<RoadNode> LaneConnectionsChanged;
+
+        /// <summary>
+        /// Allows or forbids one lane of <paramref name="from"/> to continue into every lane of <paramref name="to"/> at an intersection.
+        /// Returns false with a reason in <paramref name="error"/> if that is not possible (for example it would leave the lane with no exit).
+        /// </summary>
+        public bool SetLaneTurn(RoadNode node, RoadSegment from, int lane, RoadSegment to, bool allowed, out string error)
+        {
+            return SetLaneConnection(node, from, lane, to, -1, allowed, out error);
+        }
+
+        /// <summary>
+        /// Allows or forbids the connection from one lane of <paramref name="from"/> into one lane (<paramref name="toLane"/>, or -1 for all of them) of <paramref name="to"/>.
+        /// </summary>
+        public bool SetLaneConnection(RoadNode node, RoadSegment from, int lane, RoadSegment to, int toLane, bool allowed, out string error)
+        {
+            error = null;
+            if (node == null || from == null || to == null || !node.IsIntersection)
+            {
+                error = "Lane connections can only be set at intersections.";
+                return false;
+            }
+
+            int leaving = node.LeavingLanes(to);
+            if (!node.IsTurnPossible(from, to) || lane < 0 || lane >= node.ArrivingLanes(from) || toLane >= leaving)
+            {
+                error = "Traffic cannot make that turn.";
+                return false;
+            }
+
+            int first = toLane < 0 ? 0 : toLane;
+            int last = toLane < 0 ? leaving - 1 : toLane;
+            int changes = 0;
+            for (int l = first; l <= last; l++)
+            {
+                if (node.IsLaneConnected(from, lane, to, l) != allowed) { changes++; }
+            }
+
+            if (changes == 0)
+            {
+                return true;
+            }
+
+            if (!allowed)
+            {
+                int connected = 0;
+                for (int l = first; l <= last; l++)
+                {
+                    if (node.IsLaneConnected(from, lane, to, l)) { connected++; }
+                }
+
+                if (node.CountLaneExits(from, lane) - connected < 1)
+                {
+                    error = "Every lane needs at least one exit.";
+                    return false;
+                }
+            }
+
+            for (int l = first; l <= last; l++)
+            {
+                node.SetTurn(from.Id, lane, to.Id, l, allowed);
+            }
+
+            Revision++;
+            Action<RoadNode> changed = LaneConnectionsChanged;
+            if (changed != null)
+            {
+                changed(node);
+            }
+
+            return true;
+        }
+
+        /// <summary>Lets every lane go everywhere again at this intersection.</summary>
+        public void ResetLaneTurns(RoadNode node)
+        {
+            if (node == null || node.BlockedTurns.Count == 0)
+            {
+                return;
+            }
+
+            node.ClearTurns();
+            Revision++;
+            Action<RoadNode> changed = LaneConnectionsChanged;
+            if (changed != null)
+            {
+                changed(node);
+            }
+        }
+
+        private readonly List<OutsideConnection> outsideConnections = new List<OutsideConnection>();
+
+        /// <summary>The highways that link the city to the outside world. They are free, cannot be bulldozed, and carry the trips in from outside later.</summary>
+        public IList<OutsideConnection> OutsideConnections { get { return outsideConnections; } }
+
+        /// <summary>
+        /// Builds a highway from a random spot on the map's edge to a random spot a few hundred metres from the middle,
+        /// where the player can connect streets to its end. Until there are maps with terrain, this stands in for the road
+        /// that links the city to the world. It costs nothing, has no upkeep and cannot be bulldozed.
+        /// Returns null if no valid route was found (it tries many).
+        /// </summary>
+        public OutsideConnection CreateOutsideConnection(Random random)
+        {
+            double half = Roads.WorldBounds.MaxX;
+            double reach = half + 120.0; // the highway starts beyond the edge of the map and runs in from outside
+
+            for (int attempt = 0; attempt < 80; attempt++)
+            {
+                double along = (random.NextDouble() * 2.0 - 1.0) * half * 0.6;
+                Vec2 edge;
+                switch (random.Next(4))
+                {
+                    case 0: edge = new Vec2(along, -reach); break;
+                    case 1: edge = new Vec2(along, reach); break;
+                    case 2: edge = new Vec2(-reach, along); break;
+                    default: edge = new Vec2(reach, along); break;
+                }
+
+                double angle = random.NextDouble() * Math.PI * 2.0;
+                double distance = 250.0 + random.NextDouble() * 200.0;
+                Vec2 end = new Vec2(Math.Cos(angle) * distance, Math.Sin(angle) * distance);
+
+                // A gentle bend, so it does not look ruled with a ruler.
+                double length = Vec2.Distance(edge, end);
+                Vec2 direction = (end - edge) * (1.0 / length);
+                Vec2 normal = new Vec2(-direction.Y, direction.X);
+                double sag = (random.NextDouble() * 2.0 - 1.0) * length * 0.08;
+                Vec2 control = (edge + end) * 0.5 + normal * (2.0 * sag);
+
+                Roads.AllowOffMap = true;
+                RoadPlan plan = Roads.Plan(edge, control, end, RoadType.Highway);
+                Roads.AllowOffMap = false;
+                if (!plan.IsValid)
+                {
+                    continue;
+                }
+
+                RoadSegment segment = Roads.AddRoad(plan);
+                if (segment == null)
+                {
+                    continue;
+                }
+
+                segment.IsOutsideConnection = true;
+                var connection = new OutsideConnection { Segment = segment };
+                outsideConnections.Add(connection);
+                Treasury.Recompute();
+                Revision++;
+                return connection;
+            }
+
+            return null;
+        }
+
         public RoadSegment PlaceRoad(RoadPlan plan, bool demolishBuildings = false)
         {
             if (plan == null || !plan.IsValid)
@@ -155,7 +480,7 @@ namespace UrbanGenesis.Simulation
             }
 
             // Look again: the city may have changed since the plan was made.
-            List<Building> inTheWay = BuildingsOnRoad(plan.Curve);
+            List<Building> inTheWay = BuildingsOnRoad(plan.Curve, plan.Type);
             if (inTheWay.Count > 0 && !demolishBuildings)
             {
                 return null;
@@ -163,19 +488,116 @@ namespace UrbanGenesis.Simulation
 
             for (int i = 0; i < inTheWay.Count; i++)
             {
-                RemoveBuilding(inTheWay[i]);
+                DemolishWithRefund(inTheWay[i]);
+            }
+
+            double cost = Treasury.RoadCost(plan.Curve.Length, plan.Type, plan.BridgeLength);
+            if (!Treasury.CanAfford(cost))
+            {
+                return null;
             }
 
             RoadSegment segment = Roads.AddRoad(plan);
+            if (segment != null)
+            {
+                Treasury.Charge(cost);
+                Treasury.Recompute();
+            }
+
             Revision++;
             return segment;
         }
 
-        private List<Building> BuildingsOnRoad(RoadCurve curve)
+        /// <summary>What rebuilding a road as another type would do.</summary>
+        public sealed class UpgradePlan
+        {
+            public bool IsValid { get { return Error == null; } }
+            public string Error { get; internal set; }
+            public double Cost { get; internal set; }
+            public IList<Building> Demolitions { get; internal set; }
+        }
+
+        /// <summary>Checks an upgrade: the cost and the buildings beside the road that would have to go (the lots move when the road gets wider or narrower).</summary>
+        public UpgradePlan PlanUpgrade(RoadSegment segment, RoadType type)
+        {
+            var plan = new UpgradePlan { Demolitions = new List<Building>() };
+            plan.Error = Roads.CheckUpgrade(segment, type);
+            if (plan.Error != null)
+            {
+                return plan;
+            }
+
+            foreach (Building b in BuildingsLostToUpgrade(segment, type)) { plan.Demolitions.Add(b); }
+            double refund = Treasury.RoadCost(segment.Length, segment.Type) * Treasury.RefundShare;
+            plan.Cost = Math.Max(0.0, Treasury.RoadCost(segment.Length, type) - refund);
+            return plan;
+        }
+
+        private HashSet<Building> BuildingsLostToUpgrade(RoadSegment segment, RoadType type)
+        {
+            var gone = new HashSet<Building>(BuildingsOnRoad(segment.Curve, type));
+            foreach (Building b in buildings.Values)
+            {
+                for (int i = 0; i < b.Lots.Count; i++)
+                {
+                    if (b.Lots[i].Key.SegmentId == segment.Id) { gone.Add(b); break; }
+                }
+            }
+
+            return gone;
+        }
+
+        /// <summary>Rebuilds a road as another type, demolishing the buildings the plan lists. Returns an error message, or null on success.</summary>
+        public string UpgradeRoad(RoadSegment segment, RoadType type)
+        {
+            UpgradePlan plan = PlanUpgrade(segment, type);
+            if (!plan.IsValid)
+            {
+                return plan.Error;
+            }
+
+            if (upgradeTo.ContainsKey(segment.Id))
+            {
+                return "This road is already being rebuilt.";
+            }
+
+            if (segment.IsClosed && !HasRoadworks(segment))
+            {
+                return "The road is closed right now. Try again when it reopens.";
+            }
+
+            if (!Treasury.CanAfford(plan.Cost))
+            {
+                return "Not enough money: this costs " + FormatMoney(plan.Cost) + ".";
+            }
+
+            double extra = (Treasury.UpkeepPerMetreOf(type) - Treasury.UpkeepPerMetreOf(segment.Type)) * segment.Length;
+            string unsustainable = Treasury.CheckSustainable(plan.Cost, Math.Max(0.0, extra));
+            if (unsustainable != null)
+            {
+                return unsustainable;
+            }
+
+            for (int i = 0; i < plan.Demolitions.Count; i++)
+            {
+                DemolishWithRefund(plan.Demolitions[i]);
+            }
+
+            Treasury.Charge(plan.Cost);
+            // The work takes a few days: the road is closed meanwhile and changes type when it reopens.
+            upgradeTo[segment.Id] = type;
+            StartRoadworks(segment, UpgradeWorkDays);
+            RefreshAround(segment);
+            Treasury.Recompute();
+            Revision++;
+            return null;
+        }
+
+        private List<Building> BuildingsOnRoad(RoadCurve curve, RoadType type)
         {
             var found = new List<Building>();
-            var probe = new RoadSegment(0, null, null, curve, 1f);
-            Aabb box = curve.Bounds.Expanded(RoadNetwork.HalfWidth);
+            var probe = new RoadSegment(0, null, null, curve, 1f, type);
+            Aabb box = curve.Bounds.Expanded(probe.HalfWidth);
             IList<Vec2[]> surface = probe.Surface;
 
             foreach (Building b in buildings.Values)
@@ -201,16 +623,37 @@ namespace UrbanGenesis.Simulation
         private void OnSegmentSplit(RoadSegment old, RoadSegment first, RoadSegment second, double length)
         {
             Lots.Remap(old, first, second, length);
+            int until;
+            if (worksUntil.TryGetValue(old.Id, out until))
+            {
+                worksUntil.Remove(old.Id);
+                worksUntil[first.Id] = until;
+                worksUntil[second.Id] = until;
+            }
+
+            RoadType pending;
+            if (upgradeTo.TryGetValue(old.Id, out pending))
+            {
+                upgradeTo.Remove(old.Id);
+                upgradeTo[first.Id] = pending;
+                upgradeTo[second.Id] = pending;
+            }
+
+            servicesDirty = true;
         }
 
         private void OnSegmentAdded(RoadSegment segment)
         {
+            servicesDirty = true;
             RefreshAround(segment);
         }
 
         private void OnSegmentRemoved(RoadSegment segment)
         {
             ClearRemovedLots(Lots.RemoveSegment(segment.Id));
+            worksUntil.Remove(segment.Id);
+            upgradeTo.Remove(segment.Id);
+            servicesDirty = true;
             RefreshAround(segment);
             Revision++;
         }
@@ -218,7 +661,7 @@ namespace UrbanGenesis.Simulation
         /// <summary>Re-checks the lots of every road near the segment, since roads cover (or uncover) each other's land.</summary>
         private void RefreshAround(RoadSegment segment)
         {
-            double margin = LotLayout.Rows * RoadNetwork.LotSize + RoadNetwork.RoadWidth;
+            double margin = LotLayout.Rows * RoadNetwork.LotSize + RoadSpecs.MaxWidth;
             foreach (RoadSegment near in Roads.SegmentsNear(segment.Curve.Bounds, margin))
             {
                 ClearRemovedLots(Lots.Refresh(near));
@@ -237,7 +680,7 @@ namespace UrbanGenesis.Simulation
             {
                 if (removed[i].Building != null)
                 {
-                    RemoveBuilding(removed[i].Building);
+                    DemolishWithRefund(removed[i].Building);
                 }
             }
         }
@@ -277,7 +720,7 @@ namespace UrbanGenesis.Simulation
             int changed = 0;
             foreach (Lot lot in lots)
             {
-                if (lot.Zone == zone)
+                if (lot.Zone == zone || (lot.Building != null && lot.Building.IsCivic))
                 {
                     continue;
                 }
@@ -317,11 +760,28 @@ namespace UrbanGenesis.Simulation
             if (includeRoad)
             {
                 double length;
-                RoadSegment segment = Roads.FindSegmentNear(center, RoadNetwork.HalfWidth, out length);
+                RoadSegment segment = Roads.FindSegmentNear(center, RoadSpecs.MaxHalfWidth, out length);
+                if (segment != null && (segment.IsOutsideConnection || segment.IsClosed))
+                {
+                    segment = null;
+                }
+
+                if (segment != null && segment.Curve.DistanceTo(center) > segment.HalfWidth)
+                {
+                    segment = null;
+                }
+
                 if (segment != null && Roads.RemoveSegment(segment))
                 {
+                    Treasury.RefundRoad(segment);
+                    Treasury.Recompute();
                     changed++;
                 }
+            }
+
+            if (includeRoad && changed == 0 && RemovePipe(PipeNear(center, BulldozePipeRadius)))
+            {
+                changed++;
             }
 
             var doomed = new List<Building>();
@@ -336,7 +796,7 @@ namespace UrbanGenesis.Simulation
 
             for (int i = 0; i < doomed.Count; i++)
             {
-                RemoveBuilding(doomed[i]);
+                DemolishWithRefund(doomed[i]);
                 changed++;
             }
 
@@ -368,14 +828,44 @@ namespace UrbanGenesis.Simulation
 
         // ---------------------------------------------------------------- simulation
 
+        /// <summary>Formats an amount of money like $1,234.</summary>
+        public static string FormatMoney(double amount)
+        {
+            return (amount < 0 ? "-$" : "$") + Math.Abs(Math.Round(amount)).ToString("N0", System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        private bool economyStale;
+
+        /// <summary>Recalculates the economy right away if buildings were removed since the last update (so population and jobs drop at once, even while paused).</summary>
+        public void RefreshEconomyIfStale()
+        {
+            if (economyStale)
+            {
+                economyStale = false;
+                Economy.Update();
+            }
+        }
+
         /// <summary>Advances the city by one tick.</summary>
         public void Step()
         {
             TickCount++;
 
+            if ((TickCount - 1) % Math.Max(1, Economy.UpdateIntervalTicks) == 0)
+            {
+                Economy.Update();
+            }
+
+            Treasury.Tick();
+            RunDayEvents();
+            AdvanceFire();
+            CheckMilestones();
+
             residentialCandidates.Clear();
             commercialCandidates.Clear();
             industrialCandidates.Clear();
+            denseCandidates.Clear();
+            bool gated = UtilitiesRequired;
 
             // Only lots on the road itself (row 0) can start a building: that is what gives it a road connection.
             foreach (Lot lot in Lots.Lots)
@@ -385,24 +875,37 @@ namespace UrbanGenesis.Simulation
                     continue;
                 }
 
+                if (gated && lot.Zone != ZoneType.None && !SegmentServed(lot.Key.SegmentId))
+                {
+                    continue;
+                }
+
                 switch (lot.Zone)
                 {
                     case ZoneType.Residential: residentialCandidates.Add(lot); break;
                     case ZoneType.Commercial: commercialCandidates.Add(lot); break;
                     case ZoneType.Industrial: industrialCandidates.Add(lot); break;
+                    case ZoneType.DenseResidential: denseCandidates.Add(lot); break;
                 }
             }
 
             Grow(residentialCandidates, ZoneType.Residential);
             Grow(commercialCandidates, ZoneType.Commercial);
             Grow(industrialCandidates, ZoneType.Industrial);
+            Grow(denseCandidates, ZoneType.DenseResidential);
         }
 
         private void Grow(List<Lot> candidates, ZoneType zone)
         {
             for (int attempt = 0; attempt < GrowthAttemptsPerZonePerTick && candidates.Count > 0; attempt++)
             {
-                if (rng.NextDouble() >= SpawnChance)
+                double chance = SpawnChance;
+                if (Economy.DemandDrivesGrowth)
+                {
+                    chance *= Economy.DemandFor(zone);
+                }
+
+                if (rng.NextDouble() >= chance)
                 {
                     continue;
                 }
@@ -534,7 +1037,7 @@ namespace UrbanGenesis.Simulation
                 for (int i = 0; i < template.Width; i++)
                 {
                     Lot lot = Lots.Get(new LotKey(seed.SegmentId, seed.Side, firstCol + i, row));
-                    if (lot == null || lot.Building != null || lot.Zone != template.Zone)
+                    if (lot == null || lot.Building != null || (template.Zone != ZoneType.Civic && lot.Zone != template.Zone))
                     {
                         return null;
                     }
@@ -557,7 +1060,7 @@ namespace UrbanGenesis.Simulation
             double sMid = (firstCol + template.Width * 0.5) * RoadNetwork.LotSize;
 
             back = segment.Curve.NormalAtLength(sMid) * (side == 0 ? 1.0 : -1.0);
-            center = segment.Curve.PointAtLength(sMid) + back * (RoadNetwork.HalfWidth + depthM * 0.5);
+            center = segment.Curve.PointAtLength(sMid) + back * (segment.HalfWidth + depthM * 0.5);
 
             // Straight edges cut across bends, so measure the real gap between the front edge and the road and close it.
             Vec2[] footprint = Building.MakeFootprint(center, back, widthM, depthM);
@@ -569,7 +1072,7 @@ namespace UrbanGenesis.Simulation
                 nearest = Math.Min(nearest, segment.Curve.DistanceTo(p));
             }
 
-            double shift = RoadNetwork.HalfWidth - nearest;
+            double shift = segment.HalfWidth - nearest;
             if (Math.Abs(shift) > RoadContactTolerance)
             {
                 return false;
@@ -593,7 +1096,7 @@ namespace UrbanGenesis.Simulation
         private bool OverlapsRoad(Vec2[] footprint)
         {
             Aabb box = Aabb.Of(footprint);
-            foreach (RoadSegment segment in Roads.SegmentsNear(box, 0.0))
+            foreach (RoadSegment segment in Roads.SegmentsNear(box, RoadSpecs.MaxHalfWidth))
             {
                 IList<Vec2[]> surface = segment.Surface;
                 for (int i = 0; i < surface.Count; i++)
@@ -638,8 +1141,12 @@ namespace UrbanGenesis.Simulation
         {
             int floors = rng.Next(template.MinFloors, template.MaxFloors + 1);
             int variant = rng.Next();
+            AddBuilding(new Building(nextBuildingId++, template, floors, variant, center, back, lots));
+        }
 
-            var building = new Building(nextBuildingId++, template, floors, variant, center, back, lots);
+        private void AddBuilding(Building building)
+        {
+            IList<Lot> lots = building.Lots;
             buildings[building.Id] = building;
             for (int i = 0; i < lots.Count; i++)
             {
@@ -662,6 +1169,9 @@ namespace UrbanGenesis.Simulation
             {
                 return;
             }
+
+            economyStale = true;
+            servicesDirty = true;
 
             for (int i = 0; i < building.Lots.Count; i++)
             {

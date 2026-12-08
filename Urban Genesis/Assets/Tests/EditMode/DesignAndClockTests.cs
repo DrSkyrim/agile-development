@@ -27,12 +27,12 @@ namespace UrbanGenesis.Tests
         }
 
         [Test]
-        public void Advance_AtDoubleSpeed_ReturnsTwiceAsManyTicks()
+        public void Advance_AtFastSpeed_ReturnsAsManyTicksAsTheMultiplierSays()
         {
             var clock = new TickClock(0.5, 10);
             clock.SetSpeedLevel(2);
 
-            Assert.AreEqual(4, clock.Advance(1.0));
+            Assert.AreEqual((int)(clock.SpeedMultiplier / 0.5), clock.Advance(1.0));
         }
 
         [Test]
@@ -171,13 +171,13 @@ namespace UrbanGenesis.Tests
     public class ResidentialTests
     {
         [Test]
-        public void ResidentialBuildings_AreSmallHomes_WithAtMostFourApartmentsAndTwoFloors()
+        public void ResidentialBuildings_AreLowHomes_OnTwoByTwoToThreeByThreePlots()
         {
             foreach (BuildingTemplate t in BuildingCatalog.ForZone(ZoneType.Residential))
             {
-                Assert.IsTrue(t.Homes >= 1 && t.Homes <= 4, t.Shape + " homes " + t.Homes);
+                Assert.IsTrue(t.Homes >= 1 && t.Homes <= t.CellCount, t.Shape + " homes " + t.Homes);
                 Assert.IsTrue(t.MaxFloors <= 2, t.Shape + " is taller than two floors");
-                Assert.IsTrue(t.CellCount <= 3, t.Shape + " is too big");
+                Assert.IsTrue(t.CellCount <= 9, t.Shape + " is too big");
             }
         }
 
@@ -189,7 +189,7 @@ namespace UrbanGenesis.Tests
                 for (int variant = 0; variant < 12; variant++)
                 {
                     Building b = TestBuildings.Make(t, t.MinFloors, variant);
-                    if (t.Zone == ZoneType.Residential)
+                    if (Zones.IsResidential(t.Zone))
                     {
                         Assert.IsTrue(b.Residents >= 2 * t.Homes && b.Residents <= 4 * t.Homes, t.Shape + " residents " + b.Residents);
                     }

@@ -7,13 +7,17 @@ namespace UrbanGenesis.Game
     public static class CityPalette
     {
         // Ground and roads
-        public static readonly Color32 Ground = new Color32(140, 152, 128, 255);
-        public static readonly Color32 GroundLine = new Color32(129, 141, 118, 255);
+        public static readonly Color32 Ground = new Color32(112, 130, 98, 255);
+        public static readonly Color32 GroundLine = new Color32(104, 121, 91, 255);
         public static readonly Color32 Road = new Color32(52, 52, 58, 255);
+        public static readonly Color32 Median = new Color32(34, 36, 44, 255);
+        public static readonly Color32 Avenue = new Color32(56, 59, 70, 255);
+        public static readonly Color32 Highway = new Color32(40, 42, 52, 255);
         public static readonly Color32 RoadEdge = new Color32(176, 176, 186, 255);
         public static readonly Color32 RoadCentre = new Color32(226, 196, 84, 255);
 
         private static readonly Color32 ResidentialFill = new Color32(112, 196, 106, 255);
+        private static readonly Color32 DenseResidentialFill = new Color32(64, 196, 190, 255);
         private static readonly Color32 CommercialFill = new Color32(92, 142, 230, 255);
         private static readonly Color32 IndustrialFill = new Color32(234, 198, 78, 255);
 
@@ -32,6 +36,7 @@ namespace UrbanGenesis.Game
             switch (zone)
             {
                 case ZoneType.Residential: return ResidentialFill;
+                case ZoneType.DenseResidential: return DenseResidentialFill;
                 case ZoneType.Commercial: return CommercialFill;
                 case ZoneType.Industrial: return IndustrialFill;
                 default: return Ground;
@@ -75,6 +80,8 @@ namespace UrbanGenesis.Game
             switch (zone)
             {
                 case ZoneType.Residential: return 0.82f;
+                case ZoneType.DenseResidential: return 0.86f;
+                case ZoneType.Civic: return 0.95f;
                 case ZoneType.Commercial: return 0.62f;
                 case ZoneType.Industrial: return 0.42f;
                 default: return 0.70f;

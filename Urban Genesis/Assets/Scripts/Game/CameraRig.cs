@@ -8,7 +8,8 @@ namespace UrbanGenesis.Game
     ///   WASD / arrow keys  move (Shift = faster)
     ///   Q / E              rotate
     ///   Right mouse drag   rotate (and tilt with up/down movement)
-    ///   Middle mouse drag  pan
+    ///   Middle mouse drag  pan (left drag too, when no tool is active)
+    ///   Mouse at screen edge  scroll
     ///   Mouse wheel        zoom
     /// </summary>
     public sealed class CameraRig : MonoBehaviour
@@ -25,8 +26,19 @@ namespace UrbanGenesis.Game
         private float yaw;
         private float pitch = 55f;
         private float distance = 260f;
+
+        /// <summary>How far the camera is from what it looks at, in metres.</summary>
+        public float Distance { get { return distance; } }
         private float targetDistance = 260f;
         private float halfExtent;
+
+        /// <summary>While true (a menu is open) the camera ignores the keyboard and mouse.</summary>
+        public bool InputBlocked { get; set; }
+
+        /// <summary>When this returns true, dragging with the left mouse button pans the map (set while no tool is active).</summary>
+        public System.Func<bool> LeftDragPanEnabled { get; set; }
+
+        private bool leftDragging;
 
         public Camera Camera { get { return cam; } }
 
@@ -58,6 +70,34 @@ namespace UrbanGenesis.Game
         public void FaceNorth()
         {
             yaw = 0f;
+        }
+
+        /// <summary>Remembers where the camera is, for saving.</summary>
+        public void CaptureView(SaveGame save)
+        {
+            save.CameraX = focus.x;
+            save.CameraZ = focus.z;
+            save.CameraYaw = yaw;
+            save.CameraDistance = targetDistance;
+        }
+
+        /// <summary>Puts the camera back where <see cref="CaptureView"/> found it.</summary>
+        public void RestoreView(SaveGame save)
+        {
+            focus = new Vector3(save.CameraX, 0f, save.CameraZ);
+            yaw = save.CameraYaw;
+            targetDistance = Mathf.Clamp(save.CameraDistance, MinDistance, MaxDistance);
+            distance = targetDistance;
+            ApplyToCamera();
+        }
+
+        /// <summary>The ground point the camera looks at (x, z in metres).</summary>
+        public Vector2 FocusPoint { get { return new Vector2(focus.x, focus.z); } }
+
+        /// <summary>Looks at this spot on the map (x, z in metres).</summary>
+        public void FocusOn(float x, float z)
+        {
+            focus = new Vector3(x, 0f, z);
         }
 
         /// <summary>Moves the view back to the middle of the map.</summary>
@@ -102,7 +142,7 @@ namespace UrbanGenesis.Game
         {
             Keyboard keyboard = Keyboard.current;
             Mouse mouse = Mouse.current;
-            if (cam == null || keyboard == null || mouse == null)
+            if (cam == null || keyboard == null || mouse == null || InputBlocked)
             {
                 return;
             }
@@ -122,7 +162,7 @@ namespace UrbanGenesis.Game
             if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) { move.x -= 1f; }
 
             Quaternion yawRotation = Quaternion.Euler(0f, yaw, 0f);
-            float speed = distance * 0.8f * (keyboard.leftShiftKey.isPressed ? 2.5f : 1f);
+            float speed = distance * 0.8f * GameSettings.CameraSpeed * (keyboard.leftShiftKey.isPressed ? 2.5f : 1f);
             focus += yawRotation * new Vector3(move.x, 0f, move.y) * (speed * dt);
 
             // Mouse drags (only if the drag is not on top of the toolbar).
@@ -133,10 +173,34 @@ namespace UrbanGenesis.Game
                 pitch = Mathf.Clamp(pitch - delta.y * 0.2f, MinPitch, MaxPitch);
             }
 
-            if (mouse.middleButton.isPressed && pointerFree)
+            if (mouse.leftButton.wasPressedThisFrame)
+            {
+                leftDragging = pointerFree && LeftDragPanEnabled != null && LeftDragPanEnabled();
+            }
+
+            if (!mouse.leftButton.isPressed)
+            {
+                leftDragging = false;
+            }
+
+            if ((mouse.middleButton.isPressed && pointerFree) || leftDragging)
             {
                 Vector3 drag = yawRotation * new Vector3(-delta.x, 0f, -delta.y);
                 focus += drag * (distance * 0.0016f);
+            }
+
+            // Edge scrolling: push the mouse against the border of the window.
+            Vector2 mousePosition = mouse.position.ReadValue();
+            bool inside = mousePosition.x >= 0f && mousePosition.y >= 0f && mousePosition.x <= Screen.width && mousePosition.y <= Screen.height;
+            if (GameSettings.EdgeScrolling && inside && pointerFree && !leftDragging && !mouse.leftButton.isPressed && !mouse.rightButton.isPressed && !mouse.middleButton.isPressed)
+            {
+                const float margin = 4f;
+                Vector2 edge = Vector2.zero;
+                if (mousePosition.x <= margin) { edge.x -= 1f; }
+                if (mousePosition.x >= Screen.width - margin) { edge.x += 1f; }
+                if (mousePosition.y <= margin) { edge.y -= 1f; }
+                if (mousePosition.y >= Screen.height - margin) { edge.y += 1f; }
+                focus += yawRotation * new Vector3(edge.x, 0f, edge.y) * (distance * 0.6f * GameSettings.CameraSpeed * dt);
             }
 
             // Zoom with the wheel. The raw value differs per platform, so only its sign is used.

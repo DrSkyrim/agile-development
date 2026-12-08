@@ -20,6 +20,17 @@ namespace UrbanGenesis.Simulation
         public RoadNode A { get; private set; }
         public RoadNode B { get; private set; }
         public RoadCurve Curve { get; private set; }
+        public RoadType Type { get; private set; }
+
+        /// <summary>True for the highway that links the city to the outside world. It cannot be bulldozed and costs nothing.</summary>
+        public bool IsOutsideConnection { get; internal set; }
+
+        /// <summary>How many metres of this road lie over the river on a bridge.</summary>
+        public double BridgeLength { get; internal set; }
+
+        public double Width { get { return RoadSpecs.Width(Type); } }
+        public double HalfWidth { get { return RoadSpecs.HalfWidth(Type); } }
+        public bool HasLots { get { return RoadSpecs.HasLots(Type); } }
 
         /// <summary>How much traffic the segment carries when fully open (abstract units).</summary>
         public float BaseCapacity { get; set; }
@@ -35,13 +46,22 @@ namespace UrbanGenesis.Simulation
         public bool IsClosed { get { return openFraction <= 0f; } }
         public double Length { get { return Curve.Length; } }
 
-        public RoadSegment(int id, RoadNode a, RoadNode b, RoadCurve curve, float baseCapacity)
+        public RoadSegment(int id, RoadNode a, RoadNode b, RoadCurve curve, float baseCapacity, RoadType type = RoadType.Street)
         {
+            Type = type;
             Id = id;
             A = a;
             B = b;
             Curve = curve;
             BaseCapacity = baseCapacity;
+        }
+
+        /// <summary>Rebuilds the road as another type in the same place (the road network checks that it fits).</summary>
+        internal void SetType(RoadType type)
+        {
+            Type = type;
+            BaseCapacity = RoadSpecs.BaseCapacity(type);
+            surface = null;
         }
 
         public RoadNode OtherEnd(RoadNode node)
@@ -70,7 +90,7 @@ namespace UrbanGenesis.Simulation
         {
             var result = new List<Vec2[]>();
             List<Vec2> centre = Curve.Sample(SurfaceSpacing);
-            double half = RoadNetwork.HalfWidth;
+            double half = HalfWidth;
             int pieces = centre.Count - 1;
 
             // Using the same sample positions as Sample() so the pieces share corners exactly.

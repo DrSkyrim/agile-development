@@ -107,3 +107,5 @@ InitTestScene*.unity*
 
 # Auto-generated cache in Assets folder
 /[Aa]ssets/[Ss]ceneDependencyCache*
+# Our own builds (Urban Genesis > Build menu)
+/Builds/
